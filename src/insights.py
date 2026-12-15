@@ -113,6 +113,4 @@ def takeaway(hero: pd.Series, group: pd.DataFrame) -> str:
         return f"Nearly half of his involvement ({pct}) comes before the final pass."
     if share >= 1 / 3:
         return f"More than a third of his involvement ({pct}) comes before the final pass."
-    threat_rank = rank_of(group, "threat_p90", hero["id"])
-    return (f"{1 - share:.0%} of his involvement comes from his own shots and final passes "
-            f"({ordinal(threat_rank)} for npxG + xA per 90).")
+    return f"{1 - share:.0%} of his involvement comes from his own shots and final passes."
