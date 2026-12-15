@@ -78,14 +78,12 @@ def main(argv: list[str] | None = None) -> int:
                      accent=gcfg["accent"], handle=gcfg["handle"],
                      highlights=tuple(gcfg.get("highlights") or ()), top_n=gcfg["top_n"],
                      n_labels=gcfg["n_labels"], sample=args.sample)
-    layouts = {"landscape": plot.LANDSCAPE}  # 4x5 arrives in Phase 5
     wanted = ["landscape", "4x5"] if args.layout == "both" else [args.layout]
     for name in wanted:
-        if name not in layouts:
-            print(f"Layout {name!r} not implemented yet, skipped.")
-            continue
         fig = plot.render(group, hero, insights.hero_kpis(group, hero),
-                          insights.takeaway(hero, group), meta, layouts[name])
+                          insights.takeaway(hero, group), meta, plot.LAYOUTS[name])
+        for problem in plot.text_problems(fig):
+            print(f"  layout check ({name}): {problem}")
         for out in plot.save(fig, process.ROOT / "output", hero["player_name"], name, args.sample):
             print(f"Saved {out.relative_to(process.ROOT)}")
     return 0
