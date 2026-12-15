@@ -98,10 +98,9 @@ def build_table(players: pd.DataFrame, min_minutes: int, positions: str) -> pd.D
     return rank_players(filter_players(add_metrics(players), min_minutes, positions))
 
 
-def save_table(df: pd.DataFrame, season: int, sample: bool = False,
-               out_dir: Path = PROCESSED_DIR) -> Path:
+def save_table(df: pd.DataFrame, season: int, out_dir: Path = PROCESSED_DIR) -> Path:
     """Write the processed table to CSV and return its path."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"players_{season}{'_sample' if sample else ''}.csv"
+    path = out_dir / f"players_{season}.csv"
     df.to_csv(path, index=False, float_format="%.4f")
     return path

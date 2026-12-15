@@ -119,19 +119,37 @@ def group_split(group: pd.DataFrame) -> tuple[float, float, float]:
     return value_split(group[list(SPLIT_COLUMNS)].mean())
 
 
-def headline(hero: pd.Series) -> str:
-    """The finding as one sentence, chosen from the hero's value split."""
+def possessive(name: str) -> str:
+    """'Jan Rotro' -> 'Jan Rotro’s'; names ending in s get a bare apostrophe."""
+    return f"{name}’" if name.endswith("s") else f"{name}’s"
+
+
+def headline(hero: pd.Series, name: str | None = None) -> str:
+    """The finding as one sentence, chosen from the hero's value split.
+
+    With ``name`` the sentence names the player ("Most of Jan Rotro’s ...").
+    """
+    subject = possessive(name) if name else "his"
     npxg, xa, buildup = value_split(hero)
     if buildup >= 0.6:
-        return "Most of his attacking value comes before the final pass."
+        return f"Most of {subject} attacking value comes before the final pass."
     if buildup >= 0.5:
-        return "More than half of his attacking value comes before the final pass."
+        return f"More than half of {subject} attacking value comes before the final pass."
     if buildup >= 0.45:
-        return "Nearly half of his attacking value comes before the final pass."
+        return f"Nearly half of {subject} attacking value comes before the final pass."
     if buildup >= 1 / 3:
-        return "More than a third of his attacking value comes before the final pass."
+        return f"More than a third of {subject} attacking value comes before the final pass."
     if npxg >= 0.5:
-        return "Most of his attacking value comes from his own shots."
+        return f"Most of {subject} attacking value comes from his own shots."
     if xa >= 0.5:
-        return "Most of his attacking value comes from his final passes."
-    return "Most of his attacking value comes from shots and final passes."
+        return f"Most of {subject} attacking value comes from his final passes."
+    return f"Most of {subject} attacking value comes from shots and final passes."
+
+
+def stats_line(group: pd.DataFrame, hero: pd.Series) -> str:
+    """'0.88 per 90 · 6th | 69% from buildup · 1st' (ranks within the group)."""
+    pid = hero["id"]
+    inv_rank = rank_of(group, "involvement_p90", pid)
+    share_rank = rank_of(group, "buildup_share", pid)
+    return (f"{hero['involvement_p90']:.2f} per 90 · {ordinal(inv_rank)} | "
+            f"{hero['buildup_share']:.0%} from buildup · {ordinal(share_rank)}")
