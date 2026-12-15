@@ -1,12 +1,16 @@
-"""The graphic: header, KPI row, bar panel, scatter panel, takeaway and footer.
+"""The graphic: a dark 'data card' built from five blocks.
 
-Every element is positioned in figure coordinates (0-1) taken from a ``Layout``,
-so the landscape and portrait versions share all drawing code.
+Headline, hero card, ranking, role map and footer each draw inside a pixel box
+``(x, y, w, h)`` measured from the top-left corner at 1x size. Most drawing
+happens on a full-figure canvas axes whose units are pixels, so rounded shapes
+stay round; the role map uses its own axes. A ``Layout`` only arranges boxes,
+so the 4:5 and 16:9 versions share every drawing function.
 """
 from __future__ import annotations
 
+import math
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from itertools import combinations
 from pathlib import Path
@@ -14,27 +18,24 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.patheffects as pe  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from adjustText import adjust_text  # noqa: E402
 from matplotlib.axes import Axes  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
-from matplotlib.patches import Rectangle  # noqa: E402
+from matplotlib.patches import FancyBboxPatch, Rectangle  # noqa: E402
 from matplotlib.text import Text  # noqa: E402
-from matplotlib.transforms import Bbox, blended_transform_factory  # noqa: E402
+from matplotlib.transforms import Bbox  # noqa: E402
 
 from src import style  # noqa: E402
-from src.insights import HeroError, Kpi, find_player, kpi_captions  # noqa: E402
+from src.insights import (HeroError, Kpi, find_player, group_split, ordinal,  # noqa: E402
+                          value_split)
 
-Rect = tuple[float, float, float, float]  # left, bottom, width, height (figure coords)
-SEGMENTS = [("npxG_p90", "npxG", style.NAVY), ("xA_p90", "xA", style.GREY_DARK),
-            ("xGBuildup_p90", "xGBuildup", style.GREY_LIGHT)]
-HERO_DOT_SIZE = 170
-QUADRANTS = [(0.015, 0.975, "left", "top", "FINISHERS"),
-             (0.985, 0.975, "right", "top", "COMPLETE ATTACKERS"),
-             (0.015, 0.025, "left", "bottom", "QUIET"),
-             (0.985, 0.025, "right", "bottom", "BUILDERS")]
+Box = tuple[float, float, float, float]  # x, y, w, h in px from the top-left corner
+SEGMENTS = [("npxG_p90", "npxG", style.NPXG), ("xA_p90", "xA", style.XA),
+            ("xGBuildup_p90", "xGBuildup", style.BUILDUP)]
 
 
 @dataclass(frozen=True)
@@ -47,254 +48,298 @@ class Meta:
     accent: str = style.DEFAULT_ACCENT
     handle: str = "@BarbarosUmut07"
     highlights: tuple[str, ...] = ()
-    top_n: int = 15
-    n_labels: int = 9
+    top_n: int = 12
+    n_labels: int = 7
     sample: bool = False
 
 
 @dataclass(frozen=True)
 class Fonts:
-    name: float
-    subtitle: float
-    kpi: float
-    kpi_cap: float
-    title: float
-    panel_sub: float
-    row: float
-    value: float
-    seg: float
-    label: float
-    quadrant: float
-    axis: float
-    tick: float
-    takeaway: float
-    footer: float
-    stamp: float
+    """Font sizes in px at 1x. Body text never goes below 22 px."""
+
+    overline: float = 22
+    headline: float = 42
+    tag: float = 24
+    body: float = 22
+    card_value: float = 26
+    title: float = 30
+    chip: float = 20
+    small: float = 20      # tick labels, zone labels, segment percentages, footer
+    note: float = 17       # one-line method note
+    stamp: float = 110
 
 
 @dataclass(frozen=True)
 class Layout:
-    """Figure size (px at 1x) and positions of every block (figure coords)."""
-
     name: str
     size_px: tuple[int, int]
-    margin_x: float
-    header_y: tuple[float, float]         # name baseline, subtitle baseline
-    kpi_y: tuple[float, float]            # number baseline, caption baseline
-    kpi_x: tuple[float, ...]              # left edge of each KPI
-    dividers_y: tuple[float, ...]         # full-width horizontal rules
-    bar_panel: Rect                       # whole bar panel incl. text columns
-    bar_axes: Rect                        # bar plotting area
-    scatter_panel: Rect
-    scatter_axes: Rect
-    panel_divider_x: float | None         # vertical rule between panels (landscape)
-    title_dy: float                       # panel top -> title baseline
-    sub_dy: float                         # panel top -> subtitle baseline
-    legend_dy: float                      # subtitle baseline -> legend baseline
-    rank_dx: float                        # panel left -> right edge of rank column
-    name_dx: float                        # panel left -> left edge of name column
-    takeaway_y: float
-    footer_y: float
-    fonts: Fonts
+    headline: Box
+    card: Box
+    ranking: Box
+    rolemap: Box
+    footer: Box
+    row_h: float = 27
+    fonts: Fonts = field(default_factory=Fonts)
 
-
-LANDSCAPE = Layout(
-    name="landscape", size_px=(1920, 1080), margin_x=0.04,
-    header_y=(0.900, 0.858), kpi_y=(0.745, 0.715), kpi_x=(0.04, 0.355, 0.67),
-    dividers_y=(0.825, 0.685, 0.070),
-    bar_panel=(0.04, 0.125, 0.445, 0.535), bar_axes=(0.205, 0.140, 0.235, 0.392),
-    scatter_panel=(0.53, 0.125, 0.43, 0.535), scatter_axes=(0.57, 0.185, 0.38, 0.37),
-    panel_divider_x=0.508, title_dy=0.03, sub_dy=0.062, legend_dy=0.042,
-    rank_dx=0.018, name_dx=0.028, takeaway_y=0.095, footer_y=0.035,
-    fonts=Fonts(name=44, subtitle=17, kpi=40, kpi_cap=11.5, title=21, panel_sub=13, row=13,
-                value=12.5, seg=10, label=11, quadrant=10.5, axis=11.5, tick=10.5,
-                takeaway=16, footer=11.5, stamp=90),
-)
 
 PORTRAIT = Layout(
-    name="4x5", size_px=(1080, 1350), margin_x=0.055,
-    header_y=(0.934, 0.904), kpi_y=(0.842, 0.822), kpi_x=(0.055, 0.37, 0.685),
-    dividers_y=(0.884, 0.802, 0.392, 0.046),
-    bar_panel=(0.055, 0.425, 0.89, 0.362), bar_axes=(0.40, 0.432, 0.455, 0.262),
-    scatter_panel=(0.055, 0.07, 0.89, 0.307), scatter_axes=(0.13, 0.105, 0.80, 0.21),
-    panel_divider_x=None, title_dy=0.024, sub_dy=0.046, legend_dy=0.027,
-    rank_dx=0.03, name_dx=0.045, takeaway_y=0.407, footer_y=0.020,
-    fonts=Fonts(name=34, subtitle=13.5, kpi=30, kpi_cap=9, title=17, panel_sub=11, row=11,
-                value=10.5, seg=8.5, label=9.5, quadrant=8.5, axis=10, tick=9,
-                takeaway=13, footer=9.5, stamp=60),
+    name="4x5", size_px=(1080, 1350),
+    headline=(60, 44, 960, 172),
+    card=(60, 236, 960, 178),
+    ranking=(60, 444, 960, 404),
+    rolemap=(60, 872, 960, 362),
+    footer=(60, 1246, 960, 88),
 )
-LAYOUTS = {"landscape": LANDSCAPE, "4x5": PORTRAIT}
+LAYOUTS = {"4x5": PORTRAIT}
 
 
 # --------------------------------------------------------------------------- #
-# Small helpers
+# Canvas: pixel-unit drawing helpers
 # --------------------------------------------------------------------------- #
-def _text(fig: Figure, x: float, y: float, s: str, size: float, color: str = style.TEXT,
-          weight: str = "regular", **kw) -> Text:
-    return fig.text(x, y, s, fontsize=size, color=color, fontweight=weight, **kw)
+class Canvas:
+    """Full-figure axes with 1 unit = 1 px and y pointing down."""
 
+    def __init__(self, fig: Figure, size_px: tuple[int, int]) -> None:
+        self.fig, (self.W, self.H) = fig, size_px
+        self.ax = fig.add_axes((0, 0, 1, 1), zorder=0)
+        self.ax.set_xlim(0, self.W)
+        self.ax.set_ylim(self.H, 0)
+        self.ax.axis("off")
 
-def _text_width(fig: Figure, artist: Text) -> float:
-    """Width of a text artist in figure coordinates."""
-    bbox = artist.get_window_extent(renderer=fig.canvas.get_renderer())
-    return bbox.width / fig.bbox.width
+    @property
+    def renderer(self):  # noqa: ANN201 - matplotlib renderer type
+        return self.fig.canvas.get_renderer()
 
+    def text(self, x: float, y: float, s: str, size: float, color: str = style.TEXT,
+             weight: str = "regular", family: str = style.BODY_FONT, ha: str = "left",
+             va: str = "top", **kw) -> Text:
+        return self.ax.text(x, y, s, fontsize=style.pt(size), color=color, fontweight=weight,
+                            family=family, ha=ha, va=va, zorder=kw.pop("zorder", 3), **kw)
 
-def _hline(fig: Figure, y: float, x0: float, x1: float, lw: float = 0.8) -> None:
-    fig.add_artist(plt.Line2D([x0, x1], [y, y], color=style.GREY_LIGHT, lw=lw,
-                              transform=fig.transFigure))
+    def width(self, t: Text) -> float:
+        return t.get_window_extent(self.renderer).width
 
-
-def _vline(fig: Figure, x: float, y0: float, y1: float, lw: float = 0.8) -> None:
-    fig.add_artist(plt.Line2D([x, x], [y0, y1], color=style.GREY_LIGHT, lw=lw,
-                              transform=fig.transFigure))
-
-
-def split_name(full: str) -> tuple[str, str]:
-    """('Jamal', 'Musiala'); single names go entirely to the surname part."""
-    parts = full.split(" ", 1)
-    return ("", parts[0]) if len(parts) == 1 else (parts[0], parts[1])
-
-
-def fit_text(fig: Figure, artist: Text, max_width: float) -> None:
-    """Shorten a text artist with an ellipsis until it fits ``max_width`` (figure coords)."""
-    full = artist.get_text()
-    if _text_width(fig, artist) <= max_width:
-        return
-    for cut in range(len(full) - 1, 0, -1):
-        artist.set_text(full[:cut].rstrip(" -.") + "…")
-        if _text_width(fig, artist) <= max_width:
+    def rbox(self, x: float, y: float, w: float, h: float, r: float, fc: str = "none",
+             ec: str = "none", lw: float = 0, z: float = 2, alpha: float = 1.0) -> None:
+        """Rounded rectangle; the radius is clamped so tiny boxes stay valid."""
+        if w <= 0 or h <= 0:
             return
+        r = min(r, w / 2, h / 2)
+        self.ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle=f"round,pad=0,rounding_size={r}",
+                                         fc=fc, ec=ec, lw=lw, zorder=z, alpha=alpha))
+
+    def line(self, x0: float, y0: float, x1: float, y1: float, color: str = style.GRID,
+             lw: float = 1.0, z: float = 1) -> None:
+        self.ax.plot([x0, x1], [y0, y1], color=color, lw=lw, zorder=z, solid_capstyle="butt")
+
+    def axes_in(self, box: Box) -> Axes:
+        """A regular axes occupying a pixel box."""
+        x, y, w, h = box
+        return self.fig.add_axes((x / self.W, 1 - (y + h) / self.H, w / self.W, h / self.H),
+                                 zorder=1)
 
 
-def shrink_to_fit(fig: Figure, artist: Text, max_width: float, min_scale: float = 0.7) -> None:
-    """Reduce the font size (down to ``min_scale``) until the text fits, then truncate."""
-    size = artist.get_fontsize()
-    while _text_width(fig, artist) > max_width and artist.get_fontsize() > size * min_scale:
-        artist.set_fontsize(artist.get_fontsize() - 0.5)
-    fit_text(fig, artist, max_width)
+def fit_text(cv: Canvas, t: Text, max_w: float) -> None:
+    """Shorten text with an ellipsis until it fits ``max_w`` px."""
+    full = t.get_text()
+    for cut in range(len(full), 0, -1):
+        if cv.width(t) <= max_w:
+            return
+        t.set_text(full[:cut - 1].rstrip(" -.") + "…")
 
 
-def fmt_value(v: float) -> str:
-    return f"{v:.2f}"
+def short_name(name: str) -> str:
+    """'Maximilian Sanisnis' -> 'M. Sanisnis' (single names unchanged)."""
+    parts = name.split(" ", 1)
+    return name if len(parts) == 1 else f"{parts[0][0]}. {parts[1]}"
+
+
+def surname(name: str) -> str:
+    return name.split(" ", 1)[-1]
+
+
+def fit_name(cv: Canvas, t: Text, max_w: float) -> None:
+    """Full name if it fits, else initial + surname, else ellipsis."""
+    if cv.width(t) <= max_w:
+        return
+    t.set_text(short_name(t.get_text()))
+    fit_text(cv, t, max_w)
+
+
+def wrap_lines(cv: Canvas, text: str, max_w: float, size: float, family: str,
+               weight: str, max_lines: int = 2) -> tuple[list[str], float]:
+    """Greedy word wrap; shrinks the font until the text fits in ``max_lines``."""
+    while True:
+        probe = cv.text(0, 0, "", size, family=family, weight=weight)
+        lines, current = [], ""
+        for word in text.split():
+            trial = f"{current} {word}".strip()
+            probe.set_text(trial)
+            if cv.width(probe) <= max_w or not current:
+                current = trial
+            else:
+                lines.append(current)
+                current = word
+        lines.append(current)
+        probe.remove()
+        if len(lines) <= max_lines or size <= 16:
+            return lines, size
+        size -= 2
 
 
 # --------------------------------------------------------------------------- #
 # Blocks
 # --------------------------------------------------------------------------- #
-def draw_header(fig: Figure, lay: Layout, hero: pd.Series, meta: Meta) -> None:
-    first, last = split_name(hero["player_name"])
-    x, f = lay.margin_x, lay.fonts
-    width = 1 - 2 * lay.margin_x
-    first_t = _text(fig, x, lay.header_y[0], first + " " if first else "", f.name, weight="bold")
-    last_t = _text(fig, x, lay.header_y[0], last, f.name, meta.accent, weight="bold")
-    # long names: shrink both parts together so the line fits the width
-    while (_text_width(fig, first_t) + _text_width(fig, last_t) > width
-           and last_t.get_fontsize() > f.name * 0.6):
-        for t in (first_t, last_t):
-            t.set_fontsize(t.get_fontsize() - 1)
-    last_t.set_x(x + _text_width(fig, first_t))
-    fit_text(fig, last_t, width - _text_width(fig, first_t))
-    _text(fig, lay.margin_x, lay.header_y[1],
-          f"Bundesliga 2026/27 · Midfielders & forwards with {meta.min_minutes}+ minutes",
-          f.subtitle, style.GREY_DARK)
+def draw_headline(cv: Canvas, box: Box, hero: pd.Series, headline: str, meta: Meta,
+                  f: Fonts) -> None:
+    x, y, w, _ = box
+    md = f" · MATCHDAY {meta.matchday}" if meta.matchday else ""
+    cv.text(x, y, f"BUNDESLIGA 2026/27{md}", f.overline, style.MUTED, weight="semibold")
+    lines, size = wrap_lines(cv, headline, w, f.headline, style.DISPLAY_FONT, "bold")
+    ly = y + f.overline + 18
+    for line in lines:
+        cv.text(x, ly, line, size, family=style.DISPLAY_FONT, weight="bold")
+        ly += size * 1.12
+    name = cv.text(x, ly + 14, hero["player_name"], f.tag, weight="bold")
+    fit_name(cv, name, w * 0.6)
+    minutes = f"{int(hero['time']):,} min"
+    cv.text(x + cv.width(name), ly + 14, f" · {hero['team_code']} · {minutes}", f.tag,
+            style.MUTED)
 
 
-def draw_kpis(fig: Figure, lay: Layout, kpis: list[Kpi], meta: Meta) -> None:
-    for x, kpi, cap in zip(lay.kpi_x, kpis, kpi_captions(kpis)):
-        _text(fig, x, lay.kpi_y[0], kpi.text, lay.fonts.kpi, meta.accent, weight="bold")
-        _text(fig, x, lay.kpi_y[1], cap, lay.fonts.kpi_cap, style.GREY_DARK, weight="semibold")
+def _percentile_row(cv: Canvas, x: float, y: float, w: float, kpi: Kpi, f: Fonts) -> None:
+    cv.text(x, y, kpi.label, f.body, style.MUTED)
+    track_y, track_h, value_w = y + 34, 8, 150
+    track_w = w - value_w
+    cv.rbox(x, track_y, track_w, track_h, 4, fc=style.GRID)
+    cv.rbox(x, track_y, max(track_h, track_w * kpi.pct), track_h, 4, fc=style.TEXT, z=3)
+    v = cv.text(x + track_w + 16, track_y + track_h / 2, kpi.text, f.card_value,
+                family=style.DISPLAY_FONT, weight="bold", va="center_baseline")
+    cv.text(x + track_w + 16 + cv.width(v) + 10, track_y + track_h / 2, ordinal(kpi.rank),
+            f.body, style.MUTED, va="center_baseline")
 
 
-def _panel_titles(fig: Figure, panel: Rect, title: str, subtitle: str, lay: Layout) -> float:
-    """Title + subtitle at the top of a panel; returns the subtitle baseline."""
-    x, top = panel[0], panel[1] + panel[3]
-    _text(fig, x, top - lay.title_dy, title, lay.fonts.title, weight="bold")
-    _text(fig, x, top - lay.sub_dy, subtitle, lay.fonts.panel_sub, style.GREY_DARK)
-    return top - lay.sub_dy
+def _split_bar(cv: Canvas, x: float, y: float, w: float, h: float,
+               shares: tuple[float, ...], f: Fonts, gap: float = 4) -> None:
+    """100% stacked bar of rounded segments with percentages inside when they fit."""
+    left = x
+    usable = w - gap * (len(shares) - 1)
+    for share, (_, _, color) in zip(shares, SEGMENTS):
+        seg_w = usable * share
+        cv.rbox(left, y, seg_w, h, h / 2, fc=color)
+        label = cv.text(left + seg_w / 2, y + h / 2, f"{share:.0%}", f.small, style.ON_SEGMENT,
+                        weight="semibold", ha="center", va="center_baseline", zorder=4)
+        if cv.width(label) + 12 > seg_w:
+            label.remove()
+        left += seg_w + gap
 
 
-def _legend(fig: Figure, x: float, y: float, lay: Layout) -> None:
-    w_px, h_px = lay.size_px
-    sw, sh = 18 / w_px, 14 / h_px   # swatch size in px -> figure coords
-    for _, label, color in SEGMENTS:
-        fig.add_artist(Rectangle((x, y - 1 / h_px), sw, sh, color=color,
-                                 transform=fig.transFigure))
-        t = _text(fig, x + sw + 7 / w_px, y, label, lay.fonts.panel_sub, style.TEXT)
-        x += sw + 7 / w_px + _text_width(fig, t) + 24 / w_px
+def draw_hero_card(cv: Canvas, box: Box, group: pd.DataFrame, hero: pd.Series,
+                   kpis: list[Kpi], f: Fonts) -> None:
+    x, y, w, h = box
+    cv.rbox(x, y, w, h, 20, fc=style.CARD, z=1)
+    pad = 26
+    left_w = w * 0.54 - pad
+    for i, kpi in enumerate(kpis):
+        _percentile_row(cv, x + pad, y + pad - 4 + i * (h - 2 * pad + 8) / 3, left_w, kpi, f)
+
+    rx = x + pad + left_w + 44
+    rw = x + w - pad - rx
+    cv.text(rx, y + pad - 4, "How his value splits", f.body, weight="semibold")
+    label_w = 142
+    rows = [(surname(hero["player_name"]), value_split(hero), style.TEXT),
+            ("Group avg.", group_split(group), style.MUTED)]
+    for i, (label, shares, color) in enumerate(rows):
+        by = y + pad + 38 + i * 50
+        t = cv.text(rx, by + 15, label, f.body, color, va="center_baseline",
+                    weight="semibold" if i == 0 else "regular")
+        fit_text(cv, t, label_w - 10)
+        _split_bar(cv, rx + label_w, by, rw - label_w, 30, shares, f)
 
 
-def _segment_label(fig: Figure, ax: Axes, left: float, width: float, y: float,
-                   color: str, size: float) -> None:
-    """Value inside a segment, only if it fits with padding."""
-    t = ax.text(left + width / 2, y, fmt_value(width), ha="center", va="center",
-                fontsize=size, fontweight="semibold", zorder=3,
-                color=style.TEXT if color == style.GREY_LIGHT else "white")
-    seg_px = ax.transData.transform((left + width, 0))[0] - ax.transData.transform((left, 0))[0]
-    if t.get_window_extent(fig.canvas.get_renderer()).width + 8 > seg_px:
+def _legend_width(cv: Canvas, f: Fonts) -> float:
+    widths = []
+    for _, label, _ in SEGMENTS:
+        t = cv.text(0, 0, label, f.body)
+        widths.append(22 + cv.width(t) + 28)
         t.remove()
+    return sum(widths) - 28
 
 
-def draw_bar_panel(fig: Figure, lay: Layout, table: pd.DataFrame, hero: pd.Series,
-                   meta: Meta, takeaway: str) -> None:
-    top = table.head(meta.top_n).reset_index(drop=True)
-    sub_y = _panel_titles(fig, lay.bar_panel, "Who powers the attack?",
-                          f"Top {len(top)} players by xG + xA + xGBuildup per 90.", lay)
-    _legend(fig, lay.bar_panel[0], sub_y - lay.legend_dy, lay)
+def _legend_dots(cv: Canvas, x: float, y: float, f: Fonts) -> None:
+    for _, label, color in SEGMENTS:
+        cv.ax.add_patch(plt.Circle((x + 7, y), 7, color=color, zorder=3))
+        t = cv.text(x + 22, y, label, f.body, style.MUTED, va="center_baseline")
+        x += 22 + cv.width(t) + 28
 
-    ax = fig.add_axes(lay.bar_axes)
-    ax.set_facecolor("none")
-    ax.axis("off")
-    ax.set_ylim(len(top) - 0.5, -0.5)
-    ax.set_xlim(0, float(top["involvement_p90"].max()))
 
-    row_tf = blended_transform_factory(fig.transFigure, ax.transData)
-    px0, pw = lay.bar_panel[0], lay.bar_panel[2]
-    col_rank, col_name = px0 + lay.rank_dx, px0 + lay.name_dx
-    col_team = lay.bar_axes[0] - 0.008
-    col_value = lay.bar_axes[0] + lay.bar_axes[2] + 0.008
+def draw_ranking(cv: Canvas, box: Box, table: pd.DataFrame, hero: pd.Series, meta: Meta,
+                 lay: Layout) -> None:
+    x, y, w, _ = box
     f = lay.fonts
-    probe = ax.text(0, 0, "WWW", fontsize=f.row - 1.5, fontweight="semibold")
-    code_w = _text_width(fig, probe)   # widest possible team code
-    probe.remove()
+    top = table.head(meta.top_n).reset_index(drop=True)
+    cv.text(x, y, f"The engine room: top {len(top)}", f.title, family=style.DISPLAY_FONT,
+            weight="bold")
+    _legend_dots(cv, x + w - _legend_width(cv, f), y + 17, f)
 
+    rank_r, name_x = x + 30, x + 44
+    value_w = 64
+    bar_x = x + 360
+    bar_w = x + w - value_w - 14 - bar_x
+    chip_r = bar_x - 16
+    vmax = math.ceil(float(top["involvement_p90"].max()) / 0.2 - 1e-9) * 0.2
+    scale = bar_w / vmax
+    rows_y = y + 54
+    rows_bottom = rows_y + len(top) * lay.row_h
+
+    for k in range(int(round(vmax / 0.2)) + 1):           # light vertical gridlines
+        gx = bar_x + k * 0.2 * scale
+        cv.line(gx, rows_y - 6, gx, rows_bottom + 2)
+        cv.text(gx, rows_bottom + 8, f"{k * 0.2:.1f}", f.small, style.MUTED, ha="center")
+
+    chip_probe = cv.text(0, 0, "WWW", f.chip, weight="semibold")
+    chip_w = cv.width(chip_probe) + 16
+    chip_probe.remove()
+    bar_h = 16
     for i, row in top.iterrows():
+        cy = rows_y + (i + 0.5) * lay.row_h
         is_hero = row["id"] == hero["id"]
-        if is_hero:
-            ax.add_patch(Rectangle((px0, i - 0.5), pw, 1.0, transform=row_tf,
-                                   color=meta.accent, alpha=0.09, lw=0, clip_on=False, zorder=0))
-        ink = meta.accent if is_hero else style.TEXT
-        ax.text(col_rank, i, str(row["rank"]), transform=row_tf, ha="right", va="center",
-                fontsize=f.row, color=meta.accent if is_hero else style.GREY_DARK,
-                fontweight="semibold" if is_hero else "regular")
-        name = ax.text(col_name, i, row["player_name"], transform=row_tf, ha="left",
-                       va="center", fontsize=f.row, color=ink,
-                       fontweight="bold" if is_hero else "regular")
-        fit_text(fig, name, col_team - code_w - 0.012 - col_name)
-        ax.text(col_team, i, row["team_code"], transform=row_tf, ha="right", va="center",
-                fontsize=f.row - 1.5, color=meta.accent if is_hero else style.GREY_DARK,
-                fontweight="semibold")
-        left = 0.0
+        weight = "bold" if is_hero else "regular"
+        cv.text(rank_r, cy, str(row["rank"]), f.body, style.MUTED, ha="right",
+                va="center_baseline")
+        name = cv.text(name_x, cy, row["player_name"], f.body, weight=weight,
+                       va="center_baseline")
+        fit_name(cv, name, chip_r - chip_w - 14 - name_x)
+        cv.rbox(chip_r - chip_w, cy - 12, chip_w, 24, 7, fc=style.GRID)
+        cv.text(chip_r - chip_w / 2, cy, row["team_code"], f.chip, weight="semibold",
+                ha="center", va="center_baseline")
+        left = bar_x
         for col, _, color in SEGMENTS:
-            width = float(row[col])
-            ax.barh(i, width, left=left, height=0.66, color=color,
-                    edgecolor=style.BACKGROUND, linewidth=1.2, zorder=2)
-            _segment_label(fig, ax, left, width, i, color, f.seg)
-            left += width
-        ax.text(col_value, i, fmt_value(row["involvement_p90"]), transform=row_tf,
-                ha="left", va="center", fontsize=f.value, fontweight="bold", color=ink)
+            seg_w = float(row[col]) * scale
+            cv.rbox(left, cy - bar_h / 2, seg_w - 3, bar_h, bar_h / 2, fc=color, z=3)
+            left += seg_w
+        if is_hero:
+            cv.rbox(bar_x - 4, cy - bar_h / 2 - 4, left - bar_x + 5, bar_h + 8, bar_h / 2 + 4,
+                    ec=style.TEXT, lw=1.6, z=4)
+        cv.text(x + w, cy, f"{row['involvement_p90']:.2f}", f.body, ha="right",
+                va="center_baseline", family=style.DISPLAY_FONT,
+                weight="bold" if is_hero else "medium")
 
-    t = _text(fig, px0, lay.takeaway_y, takeaway, f.takeaway, meta.accent, weight="semibold")
-    shrink_to_fit(fig, t, pw)
+
+# ---- role map -------------------------------------------------------------- #
+OUTLINE = [pe.withStroke(linewidth=3, foreground=style.BACKGROUND)]
+HERO_DOT = 260
+HERO_OFFSETS = [(10, 10, "left", "bottom"), (-10, 10, "right", "bottom"),
+                (12, 0, "left", "center"), (-12, 0, "right", "center"),
+                (10, -10, "left", "top"), (-10, -10, "right", "top")]
 
 
-def _extreme_players(group: pd.DataFrame, exclude: set[str], k: int) -> pd.DataFrame:
-    """k players furthest from the group mean in standardised (x, y) space."""
-    z = group[["xGBuildup_p90", "threat_p90"]]
+def _notable(group: pd.DataFrame, exclude: set[str], k: int) -> pd.DataFrame:
+    """k players furthest from the centre in standardised (share, involvement) space."""
+    z = group[["buildup_share", "involvement_p90"]]
     z = (z - z.mean()) / z.std(ddof=0)
     dist = np.hypot(z.iloc[:, 0], z.iloc[:, 1])
-    cand = group.assign(_d=dist)[~group["id"].isin(exclude)]
-    return cand.nlargest(k, "_d")
+    return group.assign(_d=dist)[~group["id"].isin(exclude)].nlargest(k, "_d")
 
 
 def _resolve_highlights(group: pd.DataFrame, names: tuple[str, ...]) -> pd.DataFrame:
@@ -307,30 +352,26 @@ def _resolve_highlights(group: pd.DataFrame, names: tuple[str, ...]) -> pd.DataF
     return pd.DataFrame(rows, columns=group.columns)
 
 
-LABEL_BOX = dict(boxstyle="square,pad=0.12", facecolor=style.BACKGROUND, edgecolor="none",
-                 alpha=0.85)
-HERO_OFFSETS = [(9, 9, "left", "bottom"), (-9, 9, "right", "bottom"), (11, 0, "left", "center"),
-                (-11, 0, "right", "center"), (9, -9, "left", "top"), (-9, -9, "right", "top")]
-
-
-def _hero_label(ax: Axes, hero: pd.Series, group: pd.DataFrame, accent: str,
-                size: float) -> Text:
-    """Hero label at the candidate position that stays inside the axes and covers fewest dots."""
-    fig = ax.figure
-    renderer = fig.canvas.get_renderer()
-    pts = ax.transData.transform(group[["xGBuildup_p90", "threat_p90"]].to_numpy())
+def _place_hero_label(ax: Axes, hero: pd.Series, group: pd.DataFrame, size: float,
+                      avoid: list[Text]) -> Text:
+    """Hero label at the candidate offset that stays inside, avoids ``avoid`` and covers
+    the fewest dots."""
+    renderer = ax.figure.canvas.get_renderer()
+    avoid_boxes = [t.get_window_extent(renderer) for t in avoid]
+    pts = ax.transData.transform(group[["buildup_share", "involvement_p90"]].to_numpy())
     axbox = ax.get_window_extent(renderer)
     best, best_score = None, None
     for dx, dy, ha, va in HERO_OFFSETS:
-        t = ax.annotate(hero["player_name"], (hero["xGBuildup_p90"], hero["threat_p90"]),
+        t = ax.annotate(hero["player_name"], (hero["buildup_share"], hero["involvement_p90"]),
                         xytext=(dx, dy), textcoords="offset points", ha=ha, va=va,
-                        fontsize=size, color=accent, fontweight="bold", zorder=6,
-                        bbox=LABEL_BOX)
+                        fontsize=style.pt(size), color=style.TEXT, fontweight="bold",
+                        zorder=7, path_effects=OUTLINE)
         b = t.get_window_extent(renderer).expanded(1.1, 1.3)
         inside = axbox.x0 <= b.x0 and b.x1 <= axbox.x1 and axbox.y0 <= b.y0 and b.y1 <= axbox.y1
         covered = int(((pts[:, 0] >= b.x0) & (pts[:, 0] <= b.x1)
                        & (pts[:, 1] >= b.y0) & (pts[:, 1] <= b.y1)).sum())
-        score = (not inside, covered)
+        clashes = sum(b.overlaps(a) for a in avoid_boxes)
+        score = (not inside, clashes, covered)
         if best_score is None or score < best_score:
             if best is not None:
                 best.remove()
@@ -340,9 +381,20 @@ def _hero_label(ax: Axes, hero: pd.Series, group: pd.DataFrame, accent: str,
     return best
 
 
-def _drop_overlaps(fig: Figure, ranked: list[Text], fixed: list[Text]) -> None:
-    """Hide labels (lowest priority last in ``ranked``) that still overlap after adjusting."""
-    renderer = fig.canvas.get_renderer()
+def _obstacle_points(ax: Axes, boxes: list[Bbox], step: float = 6.0
+                     ) -> tuple[np.ndarray, np.ndarray]:
+    """Grid of data points filling display boxes, so adjustText steers labels away."""
+    pts = []
+    for b in boxes:
+        xs = np.linspace(b.x0, b.x1, max(2, int(b.width / step) + 1))
+        ys = np.linspace(b.y0, b.y1, max(2, int(b.height / step) + 1))
+        pts.append(np.array(np.meshgrid(xs, ys)).reshape(2, -1).T)
+    data = ax.transData.inverted().transform(np.vstack(pts))
+    return data[:, 0], data[:, 1]
+
+
+def _drop_overlaps(renderer, ranked: list[Text], fixed: list[Text]) -> None:  # noqa: ANN001
+    """Hide labels (lowest priority last) that still overlap after adjusting."""
     kept = [t.get_window_extent(renderer) for t in fixed]
     for t in ranked:
         box = t.get_window_extent(renderer)
@@ -352,108 +404,124 @@ def _drop_overlaps(fig: Figure, ranked: list[Text], fixed: list[Text]) -> None:
             kept.append(box)
 
 
-def _obstacle_points(ax: Axes, boxes: list[Bbox], step_px: float = 6.0
-                     ) -> tuple[np.ndarray, np.ndarray]:
-    """Grid of data-coordinate points filling display-space boxes, for adjustText to avoid."""
-    pts = []
-    for b in boxes:
-        xs = np.linspace(b.x0, b.x1, max(2, int(b.width / step_px) + 1))
-        ys = np.linspace(b.y0, b.y1, max(2, int(b.height / step_px) + 1))
-        pts.append(np.array(np.meshgrid(xs, ys)).reshape(2, -1).T)
-    data = ax.transData.inverted().transform(np.vstack(pts))
-    return data[:, 0], data[:, 1]
+def _zones(ax: Axes, mx: float, my: float, f: Fonts) -> list[Text]:
+    """Four shaded zones split at the group medians, with corner labels."""
+    x0, x1 = ax.get_xlim()
+    y0, y1 = ax.get_ylim()
+    spec = [((x0, my, mx - x0, y1 - my), style.NPXG, 0.10, (0.015, 0.97, "left", "top"),
+             "Finishers"),
+            ((mx, my, x1 - mx, y1 - my), style.TEXT, 0.05, (0.985, 0.97, "right", "top"),
+             "All-round threats"),
+            ((mx, y0, x1 - mx, my - y0), style.BUILDUP, 0.10, (0.985, 0.03, "right", "bottom"),
+             "Builders"),
+            ((x0, y0, mx - x0, my - y0), style.GRID, 0.0, (0.015, 0.03, "left", "bottom"),
+             "Peripheral")]
+    labels = []
+    my_ax = (my - y0) / (y1 - y0)   # median line in axes coordinates
+    for (rx, ry, rw, rh), color, alpha, (lx, ly, ha, va), name in spec:
+        ax.add_patch(Rectangle((rx, ry), rw, rh, color=color, alpha=alpha, lw=0, zorder=0))
+        t = ax.text(lx, ly, name, transform=ax.transAxes, ha=ha, va=va,
+                    fontsize=style.pt(f.small), color=style.MUTED, fontweight="semibold",
+                    zorder=1)
+        # fallback spot: the other end of the same zone, next to the median line
+        t.alt_position = (lx, my_ax + 0.03 if va == "top" else my_ax - 0.03,
+                          "bottom" if va == "top" else "top")
+        labels.append(t)
+    return labels
 
 
-def draw_scatter_panel(fig: Figure, lay: Layout, group: pd.DataFrame, hero: pd.Series,
-                       meta: Meta) -> None:
-    _panel_titles(fig, lay.scatter_panel, "Scoring threat vs. building play",
-                  f"All {len(group)} players. Dashed lines show group averages.", lay)
-    ax = fig.add_axes(lay.scatter_axes)
-    ax.set_facecolor(style.BACKGROUND)
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-    for side in ("left", "bottom"):
-        ax.spines[side].set_color(style.GREY_LIGHT)
-    f = lay.fonts
-    ax.tick_params(length=0, labelsize=f.tick, colors=style.GREY_DARK, pad=4)
-    x, y = group["xGBuildup_p90"], group["threat_p90"]
+def _move_clashing_captions(renderer, captions: list[Text], hero_text: Text) -> None:  # noqa: ANN001
+    """If the hero label sits on a zone label, move that zone label within its zone."""
+    hero_box = hero_text.get_window_extent(renderer)
+    for t in captions:
+        if t.get_window_extent(renderer).overlaps(hero_box):
+            ax_x, ax_y, va = t.alt_position
+            t.set_position((ax_x, ax_y))
+            t.set_va(va)
 
-    ax.scatter(x, y, s=34, color=style.GREY_DARK, alpha=0.5,
-                      edgecolor=style.BACKGROUND, linewidth=0.8, zorder=2)
-    ax.axvline(x.mean(), color=style.GREY_DARK, lw=0.9, ls=(0, (4, 3)), zorder=1)
-    ax.axhline(y.mean(), color=style.GREY_DARK, lw=0.9, ls=(0, (4, 3)), zorder=1)
-    ax.set_xlim(0, x.max() * 1.1)
-    ax.set_ylim(0, y.max() * 1.12)
-    ax.set_xticks(np.arange(0, ax.get_xlim()[1] + 1e-9, 0.1))
+
+def draw_rolemap(cv: Canvas, box: Box, group: pd.DataFrame, hero: pd.Series, meta: Meta,
+                 f: Fonts) -> None:
+    x, y, w, h = box
+    cv.text(x, y, "Scorer or builder?", f.title, family=style.DISPLAY_FONT, weight="bold")
+    cv.text(x + w, y + 8, f"All {len(group)} players · dot size = minutes", f.body,
+            style.MUTED, ha="right")
+    cv.text(x, y + 46, "Involvement / 90", f.small, style.MUTED)
+    ax = cv.axes_in((x + 44, y + 76, w - 44, h - 76 - 60))
+    ax.set_facecolor("none")
+    for s in ax.spines.values():
+        s.set_visible(False)
+    ax.tick_params(length=0, labelsize=style.pt(f.small), colors=style.MUTED, pad=6)
+    gx, gy = group["buildup_share"], group["involvement_p90"]
+    ax.set_xlim(0, math.ceil(gx.max() * 10 + 0.2) / 10)
+    ax.set_ylim(0, gy.max() * 1.1)
+    ax.set_xticks(np.arange(0, ax.get_xlim()[1] + 1e-9, 0.2))
     ax.set_yticks(np.arange(0, ax.get_ylim()[1] + 1e-9, 0.2))
-    ax.xaxis.set_major_formatter(lambda v, _: "0" if v == 0 else f"{v:.1f}")
+    ax.xaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
     ax.yaxis.set_major_formatter(lambda v, _: "" if v == 0 else f"{v:.1f}")
-    ax.set_xlabel("xGBuildup per 90", fontsize=f.axis, color=style.GREY_DARK, labelpad=6)
-    ax.set_ylabel("npxG + xA per 90", fontsize=f.axis, color=style.GREY_DARK, labelpad=6)
+    cv.text(x + w, y + h - 24, "Buildup share", f.small, style.MUTED, ha="right")
 
-    captions = [ax.text(cx, cy, label, transform=ax.transAxes, ha=ha, va=va,
-                        fontsize=f.quadrant, color=style.GREY_DARK, alpha=0.75,
-                        fontweight="semibold", zorder=1)
-                for cx, cy, ha, va, label in QUADRANTS]
+    captions = _zones(ax, float(gx.median()), float(gy.median()), f)
+    mins = group["time"].astype(float)
+    sizes = np.interp(mins, (mins.min(), mins.max()), (16, 70))
+    ax.scatter(gx, gy, s=sizes, color=style.MUTED, alpha=0.35, lw=0, zorder=2)
 
     highlights = _resolve_highlights(group, meta.highlights)
-    exclude = {hero["id"], *highlights["id"]}
     texts: list[Text] = []
-    for _, row in _extreme_players(group, exclude, meta.n_labels).iterrows():
-        texts.append(ax.text(row["xGBuildup_p90"], row["threat_p90"], row["player_name"],
-                             fontsize=f.label, color=style.TEXT, zorder=4, bbox=LABEL_BOX))
-    for _, row in highlights.iterrows():
-        ax.scatter(row["xGBuildup_p90"], row["threat_p90"], s=60, color=meta.accent,
-                   edgecolor=style.BACKGROUND, linewidth=1.2, zorder=4)
-        texts.append(ax.text(row["xGBuildup_p90"], row["threat_p90"], row["player_name"],
-                             fontsize=f.label, color=meta.accent, fontweight="semibold",
-                             zorder=4, bbox=LABEL_BOX))
-    ax.scatter(hero["xGBuildup_p90"], hero["threat_p90"], s=HERO_DOT_SIZE, color=meta.accent,
-                          edgecolor=style.BACKGROUND, linewidth=2, zorder=5)
-    fig.canvas.draw()
-    hero_text = _hero_label(ax, hero, group, meta.accent, f.label + 2)
-    renderer = fig.canvas.get_renderer()
+    for _, r in _notable(group, {hero["id"], *highlights["id"]}, meta.n_labels).iterrows():
+        texts.append(ax.text(r["buildup_share"], r["involvement_p90"], r["player_name"],
+                             fontsize=style.pt(f.small), color=style.TEXT, zorder=5,
+                             path_effects=OUTLINE))
+    for _, r in highlights.iterrows():
+        ax.scatter(r["buildup_share"], r["involvement_p90"], s=90, color=style.TEXT,
+                   edgecolor=style.BACKGROUND, lw=1.5, zorder=5)
+        texts.append(ax.text(r["buildup_share"], r["involvement_p90"], r["player_name"],
+                             fontsize=style.pt(f.small), color=style.TEXT, fontweight="semibold",
+                             zorder=5, path_effects=OUTLINE))
+    ax.scatter(hero["buildup_share"], hero["involvement_p90"], s=HERO_DOT, color=meta.accent,
+               edgecolor=style.TEXT, lw=2.2, zorder=6)
+
+    cv.fig.canvas.draw()
+    renderer = cv.renderer
+    hero_text = _place_hero_label(ax, hero, group, f.body, captions)
+    _move_clashing_captions(renderer, captions, hero_text)
+    hx, hy = ax.transData.transform((hero["buildup_share"], hero["involvement_p90"]))
+    r_px = math.sqrt(HERO_DOT) / 2 * cv.fig.dpi / 72 * 1.4
     obstacles = [t.get_window_extent(renderer) for t in (*captions, hero_text)]
-    cx, cy = ax.transData.transform((hero["xGBuildup_p90"], hero["threat_p90"]))
-    r_px = np.sqrt(HERO_DOT_SIZE) / 2 * fig.dpi / 72 * 1.4   # marker size is in pt^2
-    obstacles.append(Bbox([[cx - r_px, cy - r_px], [cx + r_px, cy + r_px]]))
+    obstacles.append(Bbox([[hx - r_px, hy - r_px], [hx + r_px, hy + r_px]]))
     ox, oy = _obstacle_points(ax, obstacles)
-    _, leaders = adjust_text(texts, ax=ax, x=np.r_[x.to_numpy(), ox], y=np.r_[y.to_numpy(), oy],
-                expand=(1.15, 1.35),
-                force_static=(0.3, 0.5), force_text=(0.3, 0.5), iter_lim=1000,
-                arrowprops=dict(arrowstyle="-", color=style.GREY_DARK, lw=0.6))
-    # highlights outrank extreme labels; extremes are already sorted by distance
+    _, leaders = adjust_text(texts, ax=ax, x=np.r_[gx.to_numpy(), ox],
+                             y=np.r_[gy.to_numpy(), oy], expand=(1.15, 1.35),
+                             force_static=(0.3, 0.5), force_text=(0.3, 0.5), iter_lim=1000,
+                             arrowprops=dict(arrowstyle="-", color=style.MUTED, lw=0.7))
     n_ext = len(texts) - len(highlights)
-    _drop_overlaps(fig, texts[n_ext:] + texts[:n_ext], [hero_text, *captions])
-    for line in leaders:  # hide leader lines of dropped labels
+    _drop_overlaps(renderer, texts[n_ext:] + texts[:n_ext], [hero_text, *captions])
+    for line in leaders:
         patch = getattr(line, "arrow_patch", line)
         owner = getattr(patch, "patchA", None)
         if owner is not None and not owner.get_visible():
             line.set_visible(False)
 
 
-def draw_footer(fig: Figure, lay: Layout, meta: Meta) -> None:
-    md = f"Matchday {meta.matchday} " if meta.matchday else ""
+METHOD_NOTE = ("Per 90 minutes. npxG = non-penalty expected goals. xGBuildup excludes "
+               "possessions where the player shot or made the key pass.")
+
+
+def draw_footer(cv: Canvas, box: Box, meta: Meta, f: Fonts) -> None:
+    x, y, w, _ = box
+    cv.line(x, y, x + w, y)
     source = "SYNTHETIC SAMPLE DATA" if meta.sample else "Understat"
-    _text(fig, lay.margin_x, lay.footer_y, f"Data: {source} · {md}(as of {meta.as_of:%d.%m.%Y})",
-          lay.fonts.footer, style.GREY_DARK)
-    _text(fig, 1 - lay.margin_x, lay.footer_y, meta.handle, lay.fonts.footer, style.TEXT,
-          weight="semibold", ha="right")
+    cv.text(x, y + 14, f"Data: {source} · as of {meta.as_of:%d.%m.%Y}", f.small, style.MUTED)
+    cv.text(x + w, y + 14, meta.handle, f.small, weight="semibold", ha="right")
+    lines, size = wrap_lines(cv, METHOD_NOTE, w, f.note, style.BODY_FONT, "regular")
+    for i, line in enumerate(lines):
+        cv.text(x, y + 44 + i * size * 1.3, line, size, style.MUTED)
 
 
-def draw_sample_stamp(fig: Figure, lay: Layout) -> None:
-    t = fig.text(0.5, 0.5, "SAMPLE DATA · NOT REAL", fontsize=lay.fonts.stamp,
-                 color=style.GREY_LIGHT, alpha=0.35, fontweight="bold", rotation=20,
-                 ha="center", va="center", zorder=10)
+def draw_sample_stamp(cv: Canvas, f: Fonts) -> None:
+    t = cv.text(cv.W / 2, cv.H / 2, "SAMPLE DATA · NOT REAL", f.stamp, style.TEXT,
+                weight="bold", ha="center", va="center", rotation=28, alpha=0.06, zorder=10)
     t.set_gid("sample-stamp")
-
-
-def draw_dividers(fig: Figure, lay: Layout) -> None:
-    for y in lay.dividers_y:
-        _hline(fig, y, lay.margin_x, 1 - lay.margin_x)
-    if lay.panel_divider_x is not None:
-        p = lay.bar_panel
-        _vline(fig, lay.panel_divider_x, p[1] - 0.04, p[1] + p[3])
 
 
 # --------------------------------------------------------------------------- #
@@ -467,12 +535,14 @@ def text_problems(fig: Figure, pad_px: float = 1.0) -> list[str]:
     for t in fig.findobj(Text):
         if not t.get_visible() or not t.get_text().strip() or t.get_gid() == "sample-stamp":
             continue
-        boxes.append((t.get_text(), t.get_window_extent(renderer).expanded(1, 1)))
+        boxes.append((t.get_text(), t.get_window_extent(renderer)))
     problems = [f"clipped: {s!r}" for s, b in boxes
                 if b.x0 < 0 or b.y0 < 0 or b.x1 > fig.bbox.width or b.y1 > fig.bbox.height]
     for (s1, b1), (s2, b2) in combinations(boxes, 2):
+        # line boxes include ascender/descender space; ignore overlaps < 25% of a line
+        y_tol = max(pad_px, 0.25 * min(b1.height, b2.height))
         if (min(b1.x1, b2.x1) - max(b1.x0, b2.x0) > pad_px
-                and min(b1.y1, b2.y1) - max(b1.y0, b2.y0) > pad_px):
+                and min(b1.y1, b2.y1) - max(b1.y0, b2.y0) > y_tol):
             problems.append(f"overlap: {s1!r} <> {s2!r}")
     return problems
 
@@ -480,19 +550,20 @@ def text_problems(fig: Figure, pad_px: float = 1.0) -> list[str]:
 # --------------------------------------------------------------------------- #
 # Entry points
 # --------------------------------------------------------------------------- #
-def render(group: pd.DataFrame, hero: pd.Series, kpis: list[Kpi], takeaway: str,
-           meta: Meta, lay: Layout = LANDSCAPE) -> Figure:
+def render(group: pd.DataFrame, hero: pd.Series, kpis: list[Kpi], headline: str,
+           meta: Meta, lay: Layout = PORTRAIT) -> Figure:
     style.apply_style()
     w, h = lay.size_px
     fig = plt.figure(figsize=(w / 100, h / 100), dpi=100)
-    draw_dividers(fig, lay)
-    draw_header(fig, lay, hero, meta)
-    draw_kpis(fig, lay, kpis, meta)
-    draw_bar_panel(fig, lay, group, hero, meta, takeaway)
-    draw_scatter_panel(fig, lay, group, hero, meta)
-    draw_footer(fig, lay, meta)
+    cv = Canvas(fig, lay.size_px)
+    f = lay.fonts
+    draw_headline(cv, lay.headline, hero, headline, meta, f)
+    draw_hero_card(cv, lay.card, group, hero, kpis, f)
+    draw_ranking(cv, lay.ranking, group, hero, meta, lay)
+    draw_rolemap(cv, lay.rolemap, group, hero, meta, f)
+    draw_footer(cv, lay.footer, meta, f)
     if meta.sample:
-        draw_sample_stamp(fig, lay)
+        draw_sample_stamp(cv, f)
     return fig
 
 
