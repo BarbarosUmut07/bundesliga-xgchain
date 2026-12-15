@@ -1,4 +1,4 @@
-"""CLI: python main.py [--refresh] [--hero "Name"] [--layout 4x5|landscape|both] [--sample]"""
+"""CLI: python main.py [--refresh] [--hero "Name"] [--layout 4x5|16x9|both] [--sample]"""
 from __future__ import annotations
 
 import argparse
@@ -18,7 +18,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Bundesliga xGChain graphic.")
     p.add_argument("--refresh", action="store_true", help="re-download even if today's cache exists")
     p.add_argument("--hero", help="player name (default: config, else the player ranked 1st)")
-    p.add_argument("--layout", choices=["4x5", "landscape", "both"], default="both")
+    p.add_argument("--layout", choices=["4x5", "16x9", "both"], default="both")
     p.add_argument("--sample", action="store_true",
                    help="use FAKE synthetic data (development only, never publish)")
     return p.parse_args(argv)
@@ -40,9 +40,12 @@ def print_summary(group: pd.DataFrame, hero: pd.Series, top_n: int) -> None:
         print(group[TABLE_COLUMNS].head(top_n).to_string(index=False))
     kpis = insights.hero_kpis(group, hero)
     print(f"\nHero: {hero['player_name']} ({hero['team_code']}), rank {hero['rank']} of {len(group)}")
-    for k, cap in zip(kpis, insights.kpi_captions(kpis)):
-        print(f"  {k.text:>6}  {cap}")
-    print(f"  Takeaway: {insights.takeaway(hero, group)}")
+    for k in kpis:
+        print(f"  {k.text:>6}  {k.label:<28} {insights.ordinal(k.rank):>5}  percentile {k.pct:.0%}")
+    split = ", ".join(f"{v:.0%}" for v in insights.value_split(hero))
+    avg = ", ".join(f"{v:.0%}" for v in insights.group_split(group))
+    print(f"  Split npxG/xA/xGBuildup: hero {split} | group avg {avg}")
+    print(f"  Headline: {insights.headline(hero)}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -78,10 +81,13 @@ def main(argv: list[str] | None = None) -> int:
                      accent=gcfg["accent"], handle=gcfg["handle"],
                      highlights=tuple(gcfg.get("highlights") or ()), top_n=gcfg["top_n"],
                      n_labels=gcfg["n_labels"], sample=args.sample)
-    wanted = ["landscape", "4x5"] if args.layout == "both" else [args.layout]
+    wanted = ["4x5", "16x9"] if args.layout == "both" else [args.layout]
     for name in wanted:
+        if name not in plot.LAYOUTS:
+            print(f"Layout {name!r} is built after the portrait version is approved; skipped.")
+            continue
         fig = plot.render(group, hero, insights.hero_kpis(group, hero),
-                          insights.takeaway(hero, group), meta, plot.LAYOUTS[name])
+                          insights.headline(hero), meta, plot.LAYOUTS[name])
         for problem in plot.text_problems(fig):
             print(f"  layout check ({name}): {problem}")
         for out in plot.save(fig, process.ROOT / "output", hero["player_name"], name, args.sample):

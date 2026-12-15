@@ -15,13 +15,10 @@ class HeroError(ValueError):
 class Kpi:
     value: float
     text: str          # formatted value, e.g. "0.84" or "48%"
-    label: str         # small-caps label without the rank
+    label: str
     rank: int
     n: int
-
-    @property
-    def caption(self) -> str:
-        return f"{self.label} · {ordinal(self.rank)}"
+    pct: float = 0.0   # percentile within the group, 0..1
 
 
 def ordinal(n: int) -> str:
@@ -83,34 +80,58 @@ def rank_of(group: pd.DataFrame, column: str, player_id: str) -> int:
     return int(ranks[group["id"] == player_id].iloc[0])
 
 
+def percentile(group: pd.DataFrame, column: str, player_id: str) -> float:
+    """Share of the group the player is ahead of: 1.0 for 1st, 0.0 for last."""
+    n = len(group)
+    if n <= 1:
+        return 1.0
+    return (n - rank_of(group, column, player_id)) / (n - 1)
+
+
 def hero_kpis(group: pd.DataFrame, hero: pd.Series) -> list[Kpi]:
-    """The three KPIs of the header row."""
+    """The three percentile bars of the hero card."""
     n, pid = len(group), hero["id"]
-    inv_rank = rank_of(group, "involvement_p90", pid)
     return [
         Kpi(hero["involvement_p90"], f"{hero['involvement_p90']:.2f}",
-            "xG + xA + BUILDUP PER 90", inv_rank, n),
+            "Attacking involvement / 90", rank_of(group, "involvement_p90", pid), n,
+            percentile(group, "involvement_p90", pid)),
         Kpi(hero["xGBuildup_p90"], f"{hero['xGBuildup_p90']:.2f}",
-            "xGBUILDUP PER 90", rank_of(group, "xGBuildup_p90", pid), n),
+            "xGBuildup / 90", rank_of(group, "xGBuildup_p90", pid), n,
+            percentile(group, "xGBuildup_p90", pid)),
         Kpi(hero["buildup_share"], f"{hero['buildup_share']:.0%}",
-            "SHARE FROM BUILDUP", rank_of(group, "buildup_share", pid), n),
+            "Buildup share", rank_of(group, "buildup_share", pid), n,
+            percentile(group, "buildup_share", pid)),
     ]
 
 
-def kpi_captions(kpis: list[Kpi]) -> list[str]:
-    """Captions as on the graphic; the first one also states the group size."""
-    first = f"{kpis[0].caption} OF {kpis[0].n}"
-    return [first] + [k.caption for k in kpis[1:]]
+SPLIT_COLUMNS = ("npxG_p90", "xA_p90", "xGBuildup_p90")
 
 
-def takeaway(hero: pd.Series, group: pd.DataFrame) -> str:
-    """One sentence about where the hero's involvement comes from."""
-    share = float(hero["buildup_share"])
-    pct = f"{share:.0%}"
-    if share >= 0.55:
-        return f"More than half of his involvement ({pct}) comes before the final pass."
-    if share >= 0.45:
-        return f"Nearly half of his involvement ({pct}) comes before the final pass."
-    if share >= 1 / 3:
-        return f"More than a third of his involvement ({pct}) comes before the final pass."
-    return f"{1 - share:.0%} of his involvement comes from his own shots and final passes."
+def value_split(row: pd.Series) -> tuple[float, float, float]:
+    """(npxG, xA, xGBuildup) as shares of their sum."""
+    parts = [float(row[c]) for c in SPLIT_COLUMNS]
+    total = sum(parts)
+    return tuple(p / total for p in parts) if total > 0 else (0.0, 0.0, 0.0)  # type: ignore[return-value]
+
+
+def group_split(group: pd.DataFrame) -> tuple[float, float, float]:
+    """Split of the average player: mean of each per-90 part, then normalised."""
+    return value_split(group[list(SPLIT_COLUMNS)].mean())
+
+
+def headline(hero: pd.Series) -> str:
+    """The finding as one sentence, chosen from the hero's value split."""
+    npxg, xa, buildup = value_split(hero)
+    if buildup >= 0.6:
+        return "Most of his attacking value comes before the final pass."
+    if buildup >= 0.5:
+        return "More than half of his attacking value comes before the final pass."
+    if buildup >= 0.45:
+        return "Nearly half of his attacking value comes before the final pass."
+    if buildup >= 1 / 3:
+        return "More than a third of his attacking value comes before the final pass."
+    if npxg >= 0.5:
+        return "Most of his attacking value comes from his own shots."
+    if xa >= 0.5:
+        return "Most of his attacking value comes from his final passes."
+    return "Most of his attacking value comes from shots and final passes."

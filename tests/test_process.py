@@ -97,7 +97,8 @@ def test_default_hero_is_rank_one(sample_group) -> None:
     hero = insights.select_hero(group, None)
     kpis = insights.hero_kpis(group, hero)
     assert kpis[0].rank == 1 and kpis[0].n == len(group)
-    assert insights.kpi_captions(kpis)[0].endswith(f"1st OF {len(group)}")
+    assert kpis[0].pct == pytest.approx(1.0)
+    assert all(0.0 <= k.pct <= 1.0 for k in kpis)
 
 
 def test_hero_below_threshold_gives_clear_error(sample_group) -> None:
@@ -117,9 +118,28 @@ def test_hero_lookup_is_accent_and_case_insensitive() -> None:
         insights.find_player(df, "mu")  # ambiguous substring
 
 
-def test_takeaway_mentions_actual_share(sample_group) -> None:
+def test_percentile_ends() -> None:
+    df = pd.DataFrame({"id": ["a", "b", "c"], "v": [3.0, 2.0, 1.0]})
+    assert insights.percentile(df, "v", "a") == pytest.approx(1.0)
+    assert insights.percentile(df, "v", "b") == pytest.approx(0.5)
+    assert insights.percentile(df, "v", "c") == pytest.approx(0.0)
+
+
+def test_value_split_sums_to_one(sample_group) -> None:
     _, group = sample_group
-    hero = group.iloc[0]
-    text = insights.takeaway(hero, group)
-    assert text.endswith(".")
-    assert f"{hero['buildup_share']:.0%}" in text or f"{1 - hero['buildup_share']:.0%}" in text
+    assert sum(insights.value_split(group.iloc[0])) == pytest.approx(1.0)
+    assert sum(insights.group_split(group)) == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize(("parts", "start"), [
+    ((0.1, 0.1, 0.8), "Most of his attacking value comes before"),
+    ((0.2, 0.25, 0.55), "More than half"),
+    ((0.3, 0.23, 0.47), "Nearly half"),
+    ((0.4, 0.2, 0.4), "More than a third"),
+    ((0.7, 0.1, 0.2), "Most of his attacking value comes from his own shots"),
+    ((0.1, 0.6, 0.3), "Most of his attacking value comes from his final passes"),
+    ((0.4, 0.35, 0.25), "Most of his attacking value comes from shots and final passes"),
+])
+def test_headline_buckets(parts: tuple[float, float, float], start: str) -> None:
+    hero = pd.Series(dict(zip(insights.SPLIT_COLUMNS, parts)))
+    assert insights.headline(hero).startswith(start)
