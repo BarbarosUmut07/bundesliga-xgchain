@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import argparse
 import sys
+from datetime import date
 
 import pandas as pd
 
-from src import fetch, insights, process
+from src import fetch, insights, plot, process
 from src.sample import make_sample_league
 
 TABLE_COLUMNS = ["rank", "player_name", "team_code", "position", "time", "npxG_p90",
@@ -23,14 +24,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
-def load_league(args: argparse.Namespace, cfg: dict) -> dict:
+def load_league(args: argparse.Namespace, cfg: dict) -> tuple[dict, date]:
+    """League payload and the date it was fetched."""
     if args.sample:
         print("!! SAMPLE MODE: synthetic players and teams, not real data !!\n")
-        return make_sample_league()
+        return make_sample_league(), date.today()
     snap = fetch.fetch_league(cfg["data"]["league"], cfg["data"]["season"],
                               refresh=args.refresh, user_agent=cfg["data"]["user_agent"])
     print(f"Data: {'cache' if snap.from_cache else 'download'} {snap.cache_path.name}")
-    return snap.data
+    return snap.data, date.fromisoformat(snap.cache_path.stem.rsplit("_", 1)[-1])
 
 
 def print_summary(group: pd.DataFrame, hero: pd.Series, top_n: int) -> None:
@@ -47,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     cfg = process.load_config()
     try:
-        data = load_league(args, cfg)
+        data, as_of = load_league(args, cfg)
     except (fetch.UnderstatUnavailable, Exception) as exc:  # noqa: BLE001 - report and exit
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
@@ -71,7 +73,21 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
     print_summary(group, hero, cfg["graphic"]["top_n"])
-    print("\n(Graphic export arrives in Phase 4.)")
+    gcfg = cfg["graphic"]
+    meta = plot.Meta(matchday=matchday, as_of=as_of, min_minutes=flt["min_minutes"],
+                     accent=gcfg["accent"], handle=gcfg["handle"],
+                     highlights=tuple(gcfg.get("highlights") or ()), top_n=gcfg["top_n"],
+                     n_labels=gcfg["n_labels"], sample=args.sample)
+    layouts = {"landscape": plot.LANDSCAPE}  # 4x5 arrives in Phase 5
+    wanted = ["landscape", "4x5"] if args.layout == "both" else [args.layout]
+    for name in wanted:
+        if name not in layouts:
+            print(f"Layout {name!r} not implemented yet, skipped.")
+            continue
+        fig = plot.render(group, hero, insights.hero_kpis(group, hero),
+                          insights.takeaway(hero, group), meta, layouts[name])
+        for out in plot.save(fig, process.ROOT / "output", hero["player_name"], name, args.sample):
+            print(f"Saved {out.relative_to(process.ROOT)}")
     return 0
 
 

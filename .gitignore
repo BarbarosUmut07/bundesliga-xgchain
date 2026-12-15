@@ -227,3 +227,4 @@ __marimo__/
 data/raw/*
 !data/raw/.gitkeep
 data/processed/*_sample.csv
+output/*_SAMPLE.*
