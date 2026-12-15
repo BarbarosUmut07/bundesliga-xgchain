@@ -16,7 +16,7 @@ TEXT = "#1F2933"          # 13.9:1 on the background
 MUTED = "#6B7280"         # 4.6:1 on the background; never used on the grid colour
 GRID = "#E7E5E4"          # gridlines and team-code chips (chip text uses TEXT)
 NPXG = "#D1664D"
-XA = "#E0B04A"
+XA = "#C9962E"
 BUILDUP = "#3F8F86"
 DEFAULT_ACCENT = BUILDUP
 
