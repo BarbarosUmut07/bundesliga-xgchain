@@ -1,4 +1,4 @@
-"""Colours, fonts and matplotlib rcParams for the dark 'data card' design."""
+"""Colours, fonts and matplotlib rcParams for the light, calm carousel design."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -11,15 +11,13 @@ FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 BODY_FONT = "Inter Tab"
 DISPLAY_FONT = "Space Grotesk Tab"
 
-BACKGROUND = "#0E1621"
-CARD = "#172230"
-GRID = "#26344A"          # gridlines, tracks, chips
-TEXT = "#F2F4F7"
-MUTED = "#8B97A6"
-NPXG = "#FF6B4A"          # coral
-XA = "#FFC145"            # amber
-BUILDUP = "#3DD6C4"       # teal
-ON_SEGMENT = BACKGROUND   # text drawn on top of a coloured segment (>= 6.4:1 on all three)
+BACKGROUND = "#FAF8F5"
+TEXT = "#1F2933"          # 13.9:1 on the background
+MUTED = "#6B7280"         # 4.6:1 on the background; never used on the grid colour
+GRID = "#E7E5E4"          # gridlines and team-code chips (chip text uses TEXT)
+NPXG = "#D1664D"
+XA = "#E0B04A"
+BUILDUP = "#3F8F86"
 DEFAULT_ACCENT = BUILDUP
 
 PX_TO_PT = 72 / 100       # figures are built at 100 dpi, so 1 px = 0.72 pt

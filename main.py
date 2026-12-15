@@ -1,4 +1,4 @@
-"""CLI: python main.py [--refresh] [--hero "Name"] [--layout 4x5|16x9|both] [--sample]"""
+"""CLI: python main.py [--refresh] [--hero "Name"]"""
 from __future__ import annotations
 
 import argparse
@@ -8,7 +8,6 @@ from datetime import date
 import pandas as pd
 
 from src import fetch, insights, plot, process
-from src.sample import make_sample_league
 
 TABLE_COLUMNS = ["rank", "player_name", "team_code", "position", "time", "npxG_p90",
                  "xA_p90", "xGBuildup_p90", "involvement_p90", "buildup_share", "xGChain_p90"]
@@ -18,17 +17,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Bundesliga xGChain graphic.")
     p.add_argument("--refresh", action="store_true", help="re-download even if today's cache exists")
     p.add_argument("--hero", help="player name (default: config, else the player ranked 1st)")
-    p.add_argument("--layout", choices=["4x5", "16x9", "both"], default="both")
-    p.add_argument("--sample", action="store_true",
-                   help="use FAKE synthetic data (development only, never publish)")
     return p.parse_args(argv)
 
 
 def load_league(args: argparse.Namespace, cfg: dict) -> tuple[dict, date]:
     """League payload and the date it was fetched."""
-    if args.sample:
-        print("!! SAMPLE MODE: synthetic players and teams, not real data !!\n")
-        return make_sample_league(), date.today()
     snap = fetch.fetch_league(cfg["data"]["league"], cfg["data"]["season"],
                               refresh=args.refresh, user_agent=cfg["data"]["user_agent"])
     print(f"Data: {'cache' if snap.from_cache else 'download'} {snap.cache_path.name}")
@@ -45,7 +38,8 @@ def print_summary(group: pd.DataFrame, hero: pd.Series, top_n: int) -> None:
     split = ", ".join(f"{v:.0%}" for v in insights.value_split(hero))
     avg = ", ".join(f"{v:.0%}" for v in insights.group_split(group))
     print(f"  Split npxG/xA/xGBuildup: hero {split} | group avg {avg}")
-    print(f"  Headline: {insights.headline(hero)}")
+    print(f"  Headline: {insights.headline(hero, hero['player_name'])}")
+    print(f"  Numbers:  {insights.stats_line(group, hero)}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -61,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     flt = cfg["filters"]
     everyone = process.add_metrics(players)
     group = process.build_table(players, flt["min_minutes"], flt["positions"])
-    path = process.save_table(group, cfg["data"]["season"], sample=args.sample)
+    path = process.save_table(group, cfg["data"]["season"])
     print(f"Players: {len(players)} total, {len(group)} after filter "
           f"(>= {flt['min_minutes']} min, {flt['positions']}). Saved {path.relative_to(process.ROOT)}")
     print(f"Matchday {matchday}, latest match {last:%d.%m.%Y}\n" if last else "")
@@ -77,21 +71,14 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     print_summary(group, hero, cfg["graphic"]["top_n"])
     gcfg = cfg["graphic"]
-    meta = plot.Meta(matchday=matchday, as_of=as_of, min_minutes=flt["min_minutes"],
-                     accent=gcfg["accent"], handle=gcfg["handle"],
-                     highlights=tuple(gcfg.get("highlights") or ()), top_n=gcfg["top_n"],
-                     n_labels=gcfg["n_labels"], sample=args.sample)
-    wanted = ["4x5", "16x9"] if args.layout == "both" else [args.layout]
-    for name in wanted:
-        if name not in plot.LAYOUTS:
-            print(f"Layout {name!r} is built after the portrait version is approved; skipped.")
-            continue
-        fig = plot.render(group, hero, insights.hero_kpis(group, hero),
-                          insights.headline(hero), meta, plot.LAYOUTS[name])
-        for problem in plot.text_problems(fig):
-            print(f"  layout check ({name}): {problem}")
-        for out in plot.save(fig, process.ROOT / "output", hero["player_name"], name, args.sample):
-            print(f"Saved {out.relative_to(process.ROOT)}")
+    meta = plot.Meta(season=cfg["data"]["season"], matchday=matchday, as_of=as_of,
+                     min_minutes=flt["min_minutes"], handle=gcfg["handle"], top_n=gcfg["top_n"])
+    fig = plot.render_slide1(group, hero, insights.headline(hero, hero["player_name"]),
+                             insights.stats_line(group, hero), meta)
+    for problem in plot.text_problems(fig):
+        print(f"  layout check (slide 1): {problem}")
+    for out in plot.save(fig, process.ROOT / "output", hero["player_name"], "slide1"):
+        print(f"Saved {out.relative_to(process.ROOT)}")
     return 0
 
 

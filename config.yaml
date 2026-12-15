@@ -12,8 +12,5 @@ filters:
 
 graphic:
   hero: null              # player name as on Understat; null = the player ranked 1st
-  highlights: []          # 2-3 extra player names, shown as white dots on the role map
-  top_n: 12               # rows in the ranking
-  n_labels: 7             # notable players labelled on the role map (6-8)
-  accent: "#3DD6C4"       # hero dot on the role map (default: the xGBuildup teal)
+  top_n: 10               # rows in the slide-1 ranking
   handle: "@BarbarosUmut07"

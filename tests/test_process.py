@@ -7,7 +7,6 @@ import pandas as pd
 import pytest
 
 from src import fetch, insights, process
-from src.sample import make_sample_league
 
 
 def _df(rows: list[dict]) -> pd.DataFrame:
@@ -85,29 +84,47 @@ def test_ordinal(n: int, expected: str) -> None:
     assert insights.ordinal(n) == expected
 
 
-# --- insights on the (fake) sample league ---------------------------------- #
+# --- insights on a minimal inline table (test fixture, never plotted) ------- #
+def _row(pid: str, name: str, pos: str, time: int, npxg: float, xa: float,
+         buildup: float) -> dict:
+    return {"id": pid, "player_name": name, "position": pos, "time": time,
+            "team_title": "Team", "npxG": npxg, "xA": xa, "xGBuildup": buildup,
+            "xGChain": npxg + xa + buildup, "xG": npxg}
+
+
 @pytest.fixture(scope="module")
-def sample_group() -> tuple[pd.DataFrame, pd.DataFrame]:
-    players = fetch.players_frame(make_sample_league())
+def small_group() -> tuple[pd.DataFrame, pd.DataFrame]:
+    players = pd.DataFrame([
+        _row("1", "Player One", "F", 1200, 6.0, 2.0, 4.0),
+        _row("2", "Player Two", "M", 900, 1.0, 2.0, 5.0),
+        _row("3", "Player Three", "M S", 700, 0.5, 1.0, 2.0),
+        _row("4", "Player Four", "F", 450, 3.0, 1.0, 1.0),   # below 600 minutes
+        _row("5", "Player Five", "D", 1500, 0.5, 0.5, 6.0),  # defender
+    ])
     return process.add_metrics(players), process.build_table(players, 600, "attacking")
 
 
-def test_default_hero_is_rank_one(sample_group) -> None:
-    _, group = sample_group
+def test_default_hero_is_rank_one(small_group) -> None:
+    _, group = small_group
     hero = insights.select_hero(group, None)
     kpis = insights.hero_kpis(group, hero)
-    assert kpis[0].rank == 1 and kpis[0].n == len(group)
+    assert hero["player_name"] == "Player One"
+    assert kpis[0].rank == 1 and kpis[0].n == len(group) == 3
     assert kpis[0].pct == pytest.approx(1.0)
     assert all(0.0 <= k.pct <= 1.0 for k in kpis)
 
 
-def test_hero_below_threshold_gives_clear_error(sample_group) -> None:
-    everyone, group = sample_group
-    low = everyone[(everyone["time"] < 600) & (everyone["time"] > 0)
-                   & process.position_mask(everyone["position"], "attacking")]
-    name = next(n for n in low["player_name"] if (everyone["player_name"] == n).sum() == 1)
+def test_hero_below_threshold_gives_clear_error(small_group) -> None:
+    everyone, group = small_group
     with pytest.raises(insights.HeroError, match="below the 600-minute threshold"):
-        insights.select_hero(group, name, everyone, 600)
+        insights.select_hero(group, "Player Four", everyone, 600)
+
+
+def test_stats_line(small_group) -> None:
+    _, group = small_group
+    hero = group[group["player_name"] == "Player Two"].iloc[0]
+    # Player Two: 8 / 900 * 90 = 0.80 per 90 (2nd); buildup share 5/8 = 62% (1st)
+    assert insights.stats_line(group, hero) == "0.80 per 90 · 2nd | 62% from buildup · 1st"
 
 
 def test_hero_lookup_is_accent_and_case_insensitive() -> None:
@@ -125,8 +142,8 @@ def test_percentile_ends() -> None:
     assert insights.percentile(df, "v", "c") == pytest.approx(0.0)
 
 
-def test_value_split_sums_to_one(sample_group) -> None:
-    _, group = sample_group
+def test_value_split_sums_to_one(small_group) -> None:
+    _, group = small_group
     assert sum(insights.value_split(group.iloc[0])) == pytest.approx(1.0)
     assert sum(insights.group_split(group)) == pytest.approx(1.0)
 
@@ -143,3 +160,11 @@ def test_value_split_sums_to_one(sample_group) -> None:
 def test_headline_buckets(parts: tuple[float, float, float], start: str) -> None:
     hero = pd.Series(dict(zip(insights.SPLIT_COLUMNS, parts)))
     assert insights.headline(hero).startswith(start)
+
+
+def test_headline_names_the_hero() -> None:
+    hero = pd.Series(dict(zip(insights.SPLIT_COLUMNS, (0.1, 0.1, 0.8))))
+    assert insights.headline(hero, "Jonas Hofmann").startswith("Most of Jonas Hofmann’s")
+    assert insights.headline(hero, "Harry Kane").startswith("Most of Harry Kane’s")
+    assert insights.headline(hero, "Lukas Nmecha").startswith("Most of Lukas Nmecha’s")
+    assert insights.possessive("Gross") == "Gross’"
