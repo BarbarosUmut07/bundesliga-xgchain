@@ -79,18 +79,32 @@ class Layout:
     rolemap: Box
     footer: Box
     row_h: float = 27
+    name_col: float = 360          # ranking: box left -> start of the bars
+    bar_h: float = 16              # ranking bar thickness
+    card_stacked: bool = False     # hero card: value split below (True) or beside (False)
+    pct_row: float = 54            # hero card: step between percentile rows
+    split_row: float = 50          # hero card: step between the two value-split bars
     fonts: Fonts = field(default_factory=Fonts)
 
 
 PORTRAIT = Layout(
     name="4x5", size_px=(1080, 1350),
     headline=(60, 44, 960, 172),
-    card=(60, 236, 960, 178),
-    ranking=(60, 444, 960, 404),
-    rolemap=(60, 872, 960, 362),
-    footer=(60, 1246, 960, 88),
+    card=(60, 232, 960, 196),
+    ranking=(60, 458, 960, 404),
+    rolemap=(60, 884, 960, 352),
+    footer=(60, 1250, 960, 84),
 )
-LAYOUTS = {"4x5": PORTRAIT}
+WIDE = Layout(
+    name="16x9", size_px=(1920, 1080),
+    headline=(64, 60, 600, 260),
+    card=(64, 472, 600, 428),
+    ranking=(724, 60, 600, 840),
+    rolemap=(1384, 60, 472, 840),
+    footer=(64, 940, 1792, 90),
+    row_h=58, name_col=300, bar_h=22, card_stacked=True, pct_row=72, split_row=62,
+)
+LAYOUTS = {"4x5": PORTRAIT, "16x9": WIDE}
 
 
 # --------------------------------------------------------------------------- #
@@ -200,16 +214,16 @@ def draw_headline(cv: Canvas, box: Box, hero: pd.Series, headline: str, meta: Me
     for line in lines:
         cv.text(x, ly, line, size, family=style.DISPLAY_FONT, weight="bold")
         ly += size * 1.12
-    name = cv.text(x, ly + 14, hero["player_name"], f.tag, weight="bold")
+    name = cv.text(x, ly + 18, hero["player_name"], f.tag, weight="bold")
     fit_name(cv, name, w * 0.6)
     minutes = f"{int(hero['time']):,} min"
-    cv.text(x + cv.width(name), ly + 14, f" · {hero['team_code']} · {minutes}", f.tag,
+    cv.text(x + cv.width(name), ly + 18, f" · {hero['team_code']} · {minutes}", f.tag,
             style.MUTED)
 
 
 def _percentile_row(cv: Canvas, x: float, y: float, w: float, kpi: Kpi, f: Fonts) -> None:
     cv.text(x, y, kpi.label, f.body, style.MUTED)
-    track_y, track_h, value_w = y + 34, 8, 150
+    track_y, track_h, value_w = y + 33, 8, 150
     track_w = w - value_w
     cv.rbox(x, track_y, track_w, track_h, 4, fc=style.GRID)
     cv.rbox(x, track_y, max(track_h, track_w * kpi.pct), track_h, 4, fc=style.TEXT, z=3)
@@ -234,27 +248,39 @@ def _split_bar(cv: Canvas, x: float, y: float, w: float, h: float,
         left += seg_w + gap
 
 
-def draw_hero_card(cv: Canvas, box: Box, group: pd.DataFrame, hero: pd.Series,
-                   kpis: list[Kpi], f: Fonts) -> None:
-    x, y, w, h = box
-    cv.rbox(x, y, w, h, 20, fc=style.CARD, z=1)
-    pad = 26
-    left_w = w * 0.54 - pad
-    for i, kpi in enumerate(kpis):
-        _percentile_row(cv, x + pad, y + pad - 4 + i * (h - 2 * pad + 8) / 3, left_w, kpi, f)
+CARD_PAD = 26
 
-    rx = x + pad + left_w + 44
-    rw = x + w - pad - rx
-    cv.text(rx, y + pad - 4, "How his value splits", f.body, weight="semibold")
+
+def draw_hero_card(cv: Canvas, box: Box, group: pd.DataFrame, hero: pd.Series,
+                   kpis: list[Kpi], lay: Layout) -> None:
+    """Percentile bars and the value split, side by side or stacked."""
+    x, y, w, h = box
+    f, stacked, pct_row = lay.fonts, lay.card_stacked, lay.pct_row
+    cv.rbox(x, y, w, h, 20, fc=style.CARD, z=1)
+    pad = CARD_PAD
+    left_w = (w - 2 * pad) if stacked else (w * 0.54 - pad)
+    for i, kpi in enumerate(kpis):
+        _percentile_row(cv, x + pad, y + pad - 4 + i * pct_row, left_w, kpi, f)
+    if stacked:
+        rx, ry = x + pad, y + pad - 4 + 3 * pct_row + 22
+        cv.line(rx, ry - 12, x + w - pad, ry - 12)
+    else:
+        rx, ry = x + pad + left_w + 44, y + pad - 4
+    _value_split_block(cv, rx, ry, x + w - pad - rx, group, hero, f, lay.split_row)
+
+
+def _value_split_block(cv: Canvas, x: float, y: float, w: float, group: pd.DataFrame,
+                       hero: pd.Series, f: Fonts, step: float) -> None:
+    cv.text(x, y, "How his value splits", f.body, weight="semibold")
     label_w = 142
     rows = [(surname(hero["player_name"]), value_split(hero), style.TEXT),
             ("Group avg.", group_split(group), style.MUTED)]
     for i, (label, shares, color) in enumerate(rows):
-        by = y + pad + 38 + i * 50
-        t = cv.text(rx, by + 15, label, f.body, color, va="center_baseline",
+        by = y + 42 + i * step
+        t = cv.text(x, by + 15, label, f.body, color, va="center_baseline",
                     weight="semibold" if i == 0 else "regular")
         fit_text(cv, t, label_w - 10)
-        _split_bar(cv, rx + label_w, by, rw - label_w, 30, shares, f)
+        _split_bar(cv, x + label_w, by, w - label_w, 30, shares, f)
 
 
 def _legend_width(cv: Canvas, f: Fonts) -> float:
@@ -278,29 +304,37 @@ def draw_ranking(cv: Canvas, box: Box, table: pd.DataFrame, hero: pd.Series, met
     x, y, w, _ = box
     f = lay.fonts
     top = table.head(meta.top_n).reset_index(drop=True)
-    cv.text(x, y, f"The engine room: top {len(top)}", f.title, family=style.DISPLAY_FONT,
-            weight="bold")
-    _legend_dots(cv, x + w - _legend_width(cv, f), y + 17, f)
+    title = cv.text(x, y, f"The engine room: top {len(top)}", f.title,
+                    family=style.DISPLAY_FONT, weight="bold")
+    legend_w = _legend_width(cv, f)
+    extra = 0.0
+    if cv.width(title) + 32 + legend_w <= w:        # legend on the title line
+        _legend_dots(cv, x + w - legend_w, y + 17, f)
+    else:                                           # narrow panel: legend below the title
+        _legend_dots(cv, x, y + 62, f)
+        extra = 40.0
 
     rank_r, name_x = x + 30, x + 44
     value_w = 64
-    bar_x = x + 360
+    bar_x = x + lay.name_col
     bar_w = x + w - value_w - 14 - bar_x
     chip_r = bar_x - 16
     vmax = math.ceil(float(top["involvement_p90"].max()) / 0.2 - 1e-9) * 0.2
     scale = bar_w / vmax
-    rows_y = y + 54
+    rows_y = y + 54 + extra
     rows_bottom = rows_y + len(top) * lay.row_h
 
+    label_every = 1 if 0.2 * scale >= 56 else 2            # keep tick labels apart
     for k in range(int(round(vmax / 0.2)) + 1):           # light vertical gridlines
         gx = bar_x + k * 0.2 * scale
         cv.line(gx, rows_y - 6, gx, rows_bottom + 2)
-        cv.text(gx, rows_bottom + 8, f"{k * 0.2:.1f}", f.small, style.MUTED, ha="center")
+        if k % label_every == 0:
+            cv.text(gx, rows_bottom + 8, f"{k * 0.2:.1f}", f.small, style.MUTED, ha="center")
 
     chip_probe = cv.text(0, 0, "WWW", f.chip, weight="semibold")
     chip_w = cv.width(chip_probe) + 16
     chip_probe.remove()
-    bar_h = 16
+    bar_h = lay.bar_h
     for i, row in top.iterrows():
         cy = rows_y + (i + 0.5) * lay.row_h
         is_hero = row["id"] == hero["id"]
@@ -310,7 +344,7 @@ def draw_ranking(cv: Canvas, box: Box, table: pd.DataFrame, hero: pd.Series, met
         name = cv.text(name_x, cy, row["player_name"], f.body, weight=weight,
                        va="center_baseline")
         fit_name(cv, name, chip_r - chip_w - 14 - name_x)
-        cv.rbox(chip_r - chip_w, cy - 12, chip_w, 24, 7, fc=style.GRID)
+        cv.rbox(chip_r - chip_w, cy - 13, chip_w, 26, 7, fc=style.GRID)
         cv.text(chip_r - chip_w / 2, cy, row["team_code"], f.chip, weight="semibold",
                 ha="center", va="center_baseline")
         left = bar_x
@@ -335,11 +369,17 @@ HERO_OFFSETS = [(10, 10, "left", "bottom"), (-10, 10, "right", "bottom"),
 
 
 def _notable(group: pd.DataFrame, exclude: set[str], k: int) -> pd.DataFrame:
-    """k players furthest from the centre in standardised (share, involvement) space."""
+    """k players furthest from the centre in standardised (share, involvement) space,
+    with at most ceil(k / 4) + 1 per median zone so labels spread over the map."""
     z = group[["buildup_share", "involvement_p90"]]
     z = (z - z.mean()) / z.std(ddof=0)
-    dist = np.hypot(z.iloc[:, 0], z.iloc[:, 1])
-    return group.assign(_d=dist)[~group["id"].isin(exclude)].nlargest(k, "_d")
+    zone = ((group["buildup_share"] >= group["buildup_share"].median()).astype(int) * 2
+            + (group["involvement_p90"] >= group["involvement_p90"].median()).astype(int))
+    cand = (group.assign(_d=np.hypot(z.iloc[:, 0], z.iloc[:, 1]), _zone=zone)
+            [~group["id"].isin(exclude)].sort_values("_d", ascending=False))
+    cap = math.ceil(k / 4) + 1
+    picked = cand.groupby("_zone", group_keys=False).head(cap).sort_values("_d", ascending=False)
+    return picked.head(k)
 
 
 def _resolve_highlights(group: pd.DataFrame, names: tuple[str, ...]) -> pd.DataFrame:
@@ -393,6 +433,20 @@ def _obstacle_points(ax: Axes, boxes: list[Bbox], step: float = 6.0
     return data[:, 0], data[:, 1]
 
 
+def _keep_inside(ax: Axes, texts: list[Text], margin: float = 4.0) -> None:
+    """Nudge labels that stick out of the plot area back inside it."""
+    renderer = ax.figure.canvas.get_renderer()
+    axbox = ax.get_window_extent(renderer)
+    inv = ax.transData.inverted()
+    for t in texts:
+        b = t.get_window_extent(renderer)
+        dx = min(0.0, axbox.x1 - margin - b.x1) + max(0.0, axbox.x0 + margin - b.x0)
+        dy = min(0.0, axbox.y1 - margin - b.y1) + max(0.0, axbox.y0 + margin - b.y0)
+        if dx or dy:
+            px, py = ax.transData.transform(t.get_position())
+            t.set_position(inv.transform((px + dx, py + dy)))
+
+
 def _drop_overlaps(renderer, ranked: list[Text], fixed: list[Text]) -> None:  # noqa: ANN001
     """Hide labels (lowest priority last) that still overlap after adjusting."""
     kept = [t.get_window_extent(renderer) for t in fixed]
@@ -408,11 +462,11 @@ def _zones(ax: Axes, mx: float, my: float, f: Fonts) -> list[Text]:
     """Four shaded zones split at the group medians, with corner labels."""
     x0, x1 = ax.get_xlim()
     y0, y1 = ax.get_ylim()
-    spec = [((x0, my, mx - x0, y1 - my), style.NPXG, 0.10, (0.015, 0.97, "left", "top"),
+    spec = [((x0, my, mx - x0, y1 - my), style.NPXG, 0.07, (0.015, 0.97, "left", "top"),
              "Finishers"),
-            ((mx, my, x1 - mx, y1 - my), style.TEXT, 0.05, (0.985, 0.97, "right", "top"),
+            ((mx, my, x1 - mx, y1 - my), style.TEXT, 0.035, (0.985, 0.97, "right", "top"),
              "All-round threats"),
-            ((mx, y0, x1 - mx, my - y0), style.BUILDUP, 0.10, (0.985, 0.03, "right", "bottom"),
+            ((mx, y0, x1 - mx, my - y0), style.BUILDUP, 0.08, (0.985, 0.03, "right", "bottom"),
              "Builders"),
             ((x0, y0, mx - x0, my - y0), style.GRID, 0.0, (0.015, 0.03, "left", "bottom"),
              "Peripheral")]
@@ -430,11 +484,13 @@ def _zones(ax: Axes, mx: float, my: float, f: Fonts) -> list[Text]:
     return labels
 
 
-def _move_clashing_captions(renderer, captions: list[Text], hero_text: Text) -> None:  # noqa: ANN001
-    """If the hero label sits on a zone label, move that zone label within its zone."""
-    hero_box = hero_text.get_window_extent(renderer)
+def _move_clashing_captions(renderer, captions: list[Text], hero_text: Text,  # noqa: ANN001
+                            hero_dot: Bbox) -> None:
+    """If the hero label or dot sits on a zone label, move that label within its zone."""
+    hero_boxes = [hero_text.get_window_extent(renderer), hero_dot]
     for t in captions:
-        if t.get_window_extent(renderer).overlaps(hero_box):
+        box = t.get_window_extent(renderer)
+        if any(box.overlaps(b) for b in hero_boxes):
             ax_x, ax_y, va = t.alt_position
             t.set_position((ax_x, ax_y))
             t.set_va(va)
@@ -443,17 +499,23 @@ def _move_clashing_captions(renderer, captions: list[Text], hero_text: Text) -> 
 def draw_rolemap(cv: Canvas, box: Box, group: pd.DataFrame, hero: pd.Series, meta: Meta,
                  f: Fonts) -> None:
     x, y, w, h = box
-    cv.text(x, y, "Scorer or builder?", f.title, family=style.DISPLAY_FONT, weight="bold")
-    cv.text(x + w, y + 8, f"All {len(group)} players · dot size = minutes", f.body,
-            style.MUTED, ha="right")
-    cv.text(x, y + 46, "Involvement / 90", f.small, style.MUTED)
-    ax = cv.axes_in((x + 44, y + 76, w - 44, h - 76 - 60))
+    title = cv.text(x, y, "Scorer or builder?", f.title, family=style.DISPLAY_FONT,
+                    weight="bold")
+    note = cv.text(x + w, y + 8, f"All {len(group)} players · dot size = minutes", f.body,
+                   style.MUTED, ha="right")
+    top = 0.0
+    if cv.width(title) + 32 + cv.width(note) > w:   # narrow panel: note below the title
+        note.set_position((x, y + 48))
+        note.set_ha("left")
+        top = 40.0
+    cv.text(x, y + 46 + top, "Involvement / 90", f.small, style.MUTED)
+    ax = cv.axes_in((x + 44, y + 76 + top, w - 44, h - 76 - 60 - top))
     ax.set_facecolor("none")
     for s in ax.spines.values():
         s.set_visible(False)
     ax.tick_params(length=0, labelsize=style.pt(f.small), colors=style.MUTED, pad=6)
     gx, gy = group["buildup_share"], group["involvement_p90"]
-    ax.set_xlim(0, math.ceil(gx.max() * 10 + 0.2) / 10)
+    ax.set_xlim(-0.02, math.ceil(gx.max() * 10 + 0.2) / 10)
     ax.set_ylim(0, gy.max() * 1.1)
     ax.set_xticks(np.arange(0, ax.get_xlim()[1] + 1e-9, 0.2))
     ax.set_yticks(np.arange(0, ax.get_ylim()[1] + 1e-9, 0.2))
@@ -483,17 +545,21 @@ def draw_rolemap(cv: Canvas, box: Box, group: pd.DataFrame, hero: pd.Series, met
 
     cv.fig.canvas.draw()
     renderer = cv.renderer
-    hero_text = _place_hero_label(ax, hero, group, f.body, captions)
-    _move_clashing_captions(renderer, captions, hero_text)
     hx, hy = ax.transData.transform((hero["buildup_share"], hero["involvement_p90"]))
     r_px = math.sqrt(HERO_DOT) / 2 * cv.fig.dpi / 72 * 1.4
-    obstacles = [t.get_window_extent(renderer) for t in (*captions, hero_text)]
-    obstacles.append(Bbox([[hx - r_px, hy - r_px], [hx + r_px, hy + r_px]]))
+    hero_dot = Bbox([[hx - r_px, hy - r_px], [hx + r_px, hy + r_px]])
+    hero_dot_box(cv.fig, hero_dot)
+    hero_text = _place_hero_label(ax, hero, group, f.body, captions)
+    _move_clashing_captions(renderer, captions, hero_text, hero_dot)
+    obstacles = [t.get_window_extent(renderer).padded(10) for t in captions]
+    obstacles.append(hero_text.get_window_extent(renderer).padded(4))
+    obstacles.append(hero_dot)
     ox, oy = _obstacle_points(ax, obstacles)
     _, leaders = adjust_text(texts, ax=ax, x=np.r_[gx.to_numpy(), ox],
                              y=np.r_[gy.to_numpy(), oy], expand=(1.15, 1.35),
                              force_static=(0.3, 0.5), force_text=(0.3, 0.5), iter_lim=1000,
                              arrowprops=dict(arrowstyle="-", color=style.MUTED, lw=0.7))
+    _keep_inside(ax, texts)
     n_ext = len(texts) - len(highlights)
     _drop_overlaps(renderer, texts[n_ext:] + texts[:n_ext], [hero_text, *captions])
     for line in leaders:
@@ -527,8 +593,15 @@ def draw_sample_stamp(cv: Canvas, f: Fonts) -> None:
 # --------------------------------------------------------------------------- #
 # Quality check: overlapping or clipped text
 # --------------------------------------------------------------------------- #
+def hero_dot_box(fig: Figure, box: Bbox | None = None) -> Bbox | None:
+    """Remember (or return) the hero dot's display box for the layout check."""
+    if box is not None:
+        fig._hero_dot_box = box  # type: ignore[attr-defined]
+    return getattr(fig, "_hero_dot_box", None)
+
+
 def text_problems(fig: Figure, pad_px: float = 1.0) -> list[str]:
-    """Pairs of visible texts whose boxes overlap, and texts outside the figure."""
+    """Overlapping texts, texts on the hero dot, and texts outside the figure."""
     fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
     boxes: list[tuple[str, Bbox]] = []
@@ -544,6 +617,10 @@ def text_problems(fig: Figure, pad_px: float = 1.0) -> list[str]:
         if (min(b1.x1, b2.x1) - max(b1.x0, b2.x0) > pad_px
                 and min(b1.y1, b2.y1) - max(b1.y0, b2.y0) > y_tol):
             problems.append(f"overlap: {s1!r} <> {s2!r}")
+    dot = hero_dot_box(fig)
+    if dot is not None:
+        inner = dot.padded(-0.2 * dot.width)   # ignore the anti-aliased rim
+        problems += [f"on hero dot: {s!r}" for s, b in boxes if b.overlaps(inner)]
     return problems
 
 
@@ -558,7 +635,7 @@ def render(group: pd.DataFrame, hero: pd.Series, kpis: list[Kpi], headline: str,
     cv = Canvas(fig, lay.size_px)
     f = lay.fonts
     draw_headline(cv, lay.headline, hero, headline, meta, f)
-    draw_hero_card(cv, lay.card, group, hero, kpis, f)
+    draw_hero_card(cv, lay.card, group, hero, kpis, lay)
     draw_ranking(cv, lay.ranking, group, hero, meta, lay)
     draw_rolemap(cv, lay.rolemap, group, hero, meta, f)
     draw_footer(cv, lay.footer, meta, f)

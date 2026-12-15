@@ -37,8 +37,11 @@ def _get(url: str) -> bytes:
     return res.content
 
 
+DIGITS = range(0x30, 0x3A)  # only 0-9: other tnum glyphs (hyphen, colon...) stay proportional
+
+
 def bake_tabular_figures(font: TTFont) -> int:
-    """Point cmap entries at the glyphs the font's ``tnum`` feature substitutes."""
+    """Point the digits 0-9 at the glyphs the font's ``tnum`` feature substitutes."""
     gsub = font["GSUB"].table
     lookups = {i for rec in gsub.FeatureList.FeatureRecord if rec.FeatureTag == "tnum"
                for i in rec.Feature.LookupListIndex}
@@ -50,7 +53,7 @@ def bake_tabular_figures(font: TTFont) -> int:
     changed = 0
     for table in font["cmap"].tables:
         for code, glyph in list(table.cmap.items()):
-            if glyph in mapping:
+            if code in DIGITS and glyph in mapping:
                 table.cmap[code] = mapping[glyph]
                 changed += 1
     return changed
