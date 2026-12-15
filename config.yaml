@@ -1,0 +1,19 @@
+# Configuration for the "Hidden Architects" xGChain graphic.
+
+data:
+  league: Bundesliga
+  season: 2026            # Understat labels a season by its start year (2026 = 2026/27)
+  user_agent: "bundesliga-xgchain/0.1 (non-commercial football analysis)"
+
+filters:
+  min_minutes: 600
+  # "attacking" = position contains M or F; "outfield" = every position except goalkeepers
+  positions: attacking
+
+graphic:
+  hero: null              # player name as on Understat; null = the player ranked 1st
+  highlights: []          # 2-3 extra player names shown as small accent dots in the scatter
+  top_n: 15               # rows in the bar chart
+  n_labels: 9             # extreme players labelled in the scatter
+  accent: "#9B1B30"
+  handle: "@BarbarosUmut07"
