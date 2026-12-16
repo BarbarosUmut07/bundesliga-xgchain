@@ -44,6 +44,7 @@ class Meta:
     as_of: date
     min_minutes: int
     credit: str = "Understat"
+    season_end: date | None = None   # last match of a finished season; replaces "as of"
     stage: str | None = None   # e.g. "FINAL"; replaces "MATCHDAY n" in the overline
     handle: str = "@BarbarosUmut07"
     top_n: int = 10
@@ -284,7 +285,8 @@ def notable(df: pd.DataFrame, exclude: str, k: int) -> pd.DataFrame:
     z = np.hypot((df[X_COL] - mx) / df[X_COL].std(), (df[Y_COL] - my) / df[Y_COL].std())
     quad = (df[X_COL] >= mx).astype(int) * 2 + (df[Y_COL] >= my).astype(int)
     cand = df.assign(_d=z, _q=quad)[df["id"] != exclude].sort_values("_d", ascending=False)
-    return cand.groupby("_q", group_keys=False).head(2).sort_values("_d", ascending=False).head(k)
+    first = cand.groupby("_q", group_keys=False).head(2).sort_values("_d", ascending=False)
+    return pd.concat([first, cand.drop(first.index)]).head(k)
 
 
 def _offsets(r: float) -> list[tuple[float, float, str, str]]:
@@ -298,13 +300,21 @@ def _offsets(r: float) -> list[tuple[float, float, str, str]]:
 
 
 def place_label(ax: Axes, row: pd.Series, size: float, weight: str, r_px: float,
-                taken: list[Bbox], dots: np.ndarray, area: Bbox) -> Text | None:
-    """Put a name next to its dot at the free spot covering the fewest dots, else skip it."""
+                taken: list[Bbox], dots: np.ndarray, area: Bbox,
+                lines: tuple[float, float] | None = None, dot_r: float = 0.0,
+                strict: bool = True, diagonals: bool = True) -> Text | None:
+    """Put a name next to its dot, or skip it.
+
+    strict: the label may not touch any dot (radius ``dot_r``) or cross a median line
+    (display x, y in ``lines``). Not strict: the free spot covering the fewest dots wins.
+    diagonals=False keeps a label directly beside, above or below its dot.
+    """
     renderer = ax.figure.canvas.get_renderer()
     px, py = ax.transData.transform((row[X_COL], row[Y_COL]))
     inv = ax.transData.inverted()
     best, best_score = None, None
-    for dx, dy, ha, va in _offsets(r_px):
+    spots = _offsets(r_px) if diagonals else _offsets(r_px)[:4]
+    for dx, dy, ha, va in spots:
         t = ax.text(*inv.transform((px + dx, py + dy)), row["player_name"],
                     fontsize=style.pt(size), fontweight=weight, color=style.TEXT, ha=ha, va=va,
                     zorder=6, path_effects=[pe.withStroke(linewidth=4,
@@ -312,8 +322,13 @@ def place_label(ax: Axes, row: pd.Series, size: float, weight: str, r_px: float,
         b = t.get_window_extent(renderer)
         ok = (area.x0 <= b.x0 and b.x1 <= area.x1 and area.y0 <= b.y0 and b.y1 <= area.y1
               and not any(b.overlaps(o) for o in taken))
-        covered = int(((dots[:, 0] >= b.x0 - 4) & (dots[:, 0] <= b.x1 + 4)
-                       & (dots[:, 1] >= b.y0 - 4) & (dots[:, 1] <= b.y1 + 4)).sum())
+        pad = dot_r + 3
+        covered = int(((dots[:, 0] >= b.x0 - pad) & (dots[:, 0] <= b.x1 + pad)
+                       & (dots[:, 1] >= b.y0 - pad) & (dots[:, 1] <= b.y1 + pad)).sum())
+        crosses = lines is not None and (b.x0 - 4 < lines[0] < b.x1 + 4
+                                         or b.y0 - 4 < lines[1] < b.y1 + 4)
+        if strict:
+            ok = ok and covered == 0 and not crosses
         if ok and (best_score is None or covered < best_score):
             if best is not None:
                 best.remove()
@@ -330,32 +345,33 @@ SHORTEN_COST = 3   # a shorter hero name must hide this many fewer dots to be pr
 
 
 def place_hero_label(ax: Axes, hero: pd.Series, r_px: float, taken: list[Bbox],
-                     dots: np.ndarray, area: Bbox) -> Text | None:
-    """Full name, 'J. Surname' or surname: the free spot hiding the fewest dots wins,
-    with a small penalty per shortening step. As a last resort, any spot inside."""
+                     dots: np.ndarray, area: Bbox, lines: tuple[float, float],
+                     dot_r: float) -> Text | None:
+    """Full name, 'J. Surname' or surname at a clean spot (no dot, no median line).
+    If none is clean, the spot hiding the fewest dots; as a last resort, any spot."""
     name = hero["player_name"]
-    best, best_cost, best_taken = None, None, None
-    for step, text in enumerate(dict.fromkeys([name, short_name(name), name.split(" ", 1)[-1]])):
-        named = hero.copy()
-        named["player_name"] = text
-        trial = list(taken)
-        label = place_label(ax, named, F.body, "bold", r_px, trial, dots, area)
-        if label is None:
-            continue
-        cost = label.covered + SHORTEN_COST * step
-        if best_cost is None or cost < best_cost:
-            if best is not None:
-                best.remove()
-            best, best_cost, best_taken = label, cost, trial
-        else:
-            label.remove()
-    if best is not None:
-        taken[:] = best_taken
-        return best
-    label = place_label(ax, hero, F.body, "bold", r_px, taken[-1:], dots, area)
-    if label is None:   # nothing fits inside the plot: allow any spot on the slide
-        label = place_label(ax, hero, F.body, "bold", r_px, [], dots, ax.figure.bbox)
-    return label
+    variants = list(dict.fromkeys([name, short_name(name), name.split(" ", 1)[-1]]))
+    for strict in (True, False):
+        best, best_cost, best_taken = None, None, None
+        for step, text in enumerate(variants):
+            named = hero.copy()
+            named["player_name"] = text
+            trial = list(taken)
+            label = place_label(ax, named, F.body, "bold", r_px, trial, dots, area,
+                                lines, dot_r, strict)
+            if label is None:
+                continue
+            cost = label.covered + SHORTEN_COST * step
+            if best_cost is None or cost < best_cost:
+                if best is not None:
+                    best.remove()
+                best, best_cost, best_taken = label, cost, trial
+            else:
+                label.remove()
+        if best is not None:
+            taken[:] = best_taken
+            return best
+    return place_label(ax, hero, F.body, "bold", r_px, [], dots, ax.figure.bbox, strict=False)
 
 
 def _dot_radius_px(fig: Figure, s: float) -> float:
@@ -367,7 +383,11 @@ COMPARE_S = 260
 
 def draw_scatter(cv: Canvas, top: float, bottom: float, group: pd.DataFrame,
                  hero: pd.Series, n_labels: int, compare: pd.Series | None = None) -> None:
-    """Grey dots, the hero in colour, two median lines, corner labels, <= n_labels names."""
+    """Grey dots, the hero in colour, two median lines, <= n_labels names.
+
+    No name may touch a dot or cross a median line; a player whose name has no clean
+    spot is skipped and the next notable player is tried instead.
+    """
     df = scorer_builder(group)
     h = df[df["id"] == hero["id"]].iloc[0]
     left, right = MARGIN + 56, cv.W - MARGIN
@@ -394,13 +414,6 @@ def draw_scatter(cv: Canvas, top: float, bottom: float, group: pd.DataFrame,
     ax.axvline(mx, color=style.MUTED, lw=1.3, zorder=1)
     ax.axhline(my, color=style.MUTED, lw=1.3, zorder=1)
 
-    corner = dict(fontsize=style.pt(F.label), color=style.MUTED, fontweight="semibold",
-                  transform=ax.transAxes, zorder=4)
-    corners = [ax.text(0.015, 0.985, "Builders", ha="left", va="top", **corner),
-               ax.text(0.985, 0.985, "Do it all", ha="right", va="top", **corner),
-               ax.text(0.985, 0.015, "Scorers & creators", ha="right", va="bottom", **corner),
-               ax.text(0.015, 0.015, "Less involved", ha="left", va="bottom", **corner)]
-
     focus = {hero["id"]} | ({compare["id"]} if compare is not None else set())
     others = df[~df["id"].isin(focus)]
     ax.scatter(others[X_COL], others[Y_COL], s=DOT_S, color=DOT_GREY,
@@ -421,28 +434,48 @@ def draw_scatter(cv: Canvas, top: float, bottom: float, group: pd.DataFrame,
     dots = ax.transData.transform(df[[X_COL, Y_COL]].to_numpy())
     hx, hy = ax.transData.transform((h[X_COL], h[Y_COL]))
     r_hero, r_dot = _dot_radius_px(cv.fig, HERO_S), _dot_radius_px(cv.fig, DOT_S)
-    taken = [t.get_window_extent(renderer).padded(6) for t in corners]
-    taken.append(Bbox([[hx - r_hero, hy - r_hero], [hx + r_hero, hy + r_hero]]))
-    place_hero_label(ax, h, r_hero, taken, dots, area)
-    n_rest = n_labels - 1
+    lines = tuple(ax.transData.transform((mx, my)))
+    # dots that labels must avoid: every dot except the one a label belongs to
+    def others_than(pid: str) -> np.ndarray:
+        return dots[(df["id"] != pid).to_numpy()]
+
+    taken = [Bbox([[hx - r_hero, hy - r_hero], [hx + r_hero, hy + r_hero]])]
+    r_cmp = _dot_radius_px(cv.fig, COMPARE_S)
     if c is not None:
-        r_cmp = _dot_radius_px(cv.fig, COMPARE_S)
         cx, cy = ax.transData.transform((c[X_COL], c[Y_COL]))
         taken.append(Bbox([[cx - r_cmp, cy - r_cmp], [cx + r_cmp, cy + r_cmp]]))
-        place_label(ax, c, F.label + 2, "semibold", r_cmp, taken, dots, area)
-        n_rest -= 1
-    for _, row in notable(df[~df["id"].isin(focus)], hero["id"], n_rest).iterrows():
+    place_hero_label(ax, h, r_hero, taken, others_than(h["id"]), area, lines, r_dot)
+    placed = 1
+    if c is not None:
+        if place_label(ax, c, F.label + 2, "semibold", r_cmp, taken, others_than(c["id"]),
+                       area, lines, r_dot) is None:
+            place_label(ax, c, F.label + 2, "semibold", r_cmp, taken, others_than(c["id"]),
+                        area, lines, r_dot, strict=False)
+        placed += 1
+    for _, row in notable(df[~df["id"].isin(focus)], hero["id"], len(df)).iterrows():
+        if placed >= n_labels:
+            break
         x0, y0 = ax.transData.transform((row[X_COL], row[Y_COL]))
-        taken.append(Bbox([[x0 - r_dot, y0 - r_dot], [x0 + r_dot, y0 + r_dot]]))
-        place_label(ax, row, F.label, "regular", r_dot, taken, dots, area)
+        if place_label(ax, row, F.label, "regular", r_dot, taken, others_than(row["id"]),
+                       area, lines, r_dot, diagonals=False) is not None:
+            taken.append(Bbox([[x0 - r_dot, y0 - r_dot], [x0 + r_dot, y0 + r_dot]]))
+            placed += 1
 
 
 def draw_footer(cv: Canvas, meta: Meta) -> float:
-    """Source and date left, handle right. Returns the footer's top y."""
-    y = cv.H - MARGIN + 16 - F.label
+    """Source and date left, handle right; the date moves to a second line if the
+    one-line version would run into the handle. Returns the footer's top y."""
     x, w = MARGIN, cv.W - 2 * MARGIN
+    when = (f"Season ended {meta.season_end:%d.%m.%Y}" if meta.season_end
+            else f"as of {meta.as_of:%d.%m.%Y}")
+    one_line = f"Data: {meta.credit} · {when}"
+    room = w - cv.measure(meta.handle, F.label, "semibold") - 32
+    lines = [one_line] if cv.measure(one_line, F.label) <= room else [f"Data: {meta.credit}", when]
+    step = F.label * 1.35
+    y = cv.H - MARGIN + 16 - F.label - (len(lines) - 1) * step
     cv.line(x, y - 22, x + w, y - 22)
-    cv.text(x, y, f"Data: {meta.credit} · as of {meta.as_of:%d.%m.%Y}", F.label, style.MUTED)
+    for i, line in enumerate(lines):
+        cv.text(x, y + i * step, line, F.label, style.MUTED)
     cv.text(x + w, y, meta.handle, F.label, weight="semibold", ha="right")
     return y - 22
 
