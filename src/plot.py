@@ -1,0 +1,493 @@
+"""Carousel slides in a light, calm style.
+
+Slide 1 (4:5) is the ranking: overline, headline, the hero's numbers in one
+line, the top 10 as stacked rounded bars, and a footer. All drawing happens on
+a full-figure canvas axes whose units are pixels (1 unit = 1 px at 1080 px
+width, y pointing down), so rounded shapes stay round and sizes are exact.
+"""
+from __future__ import annotations
+
+import math
+import unicodedata
+from dataclasses import dataclass
+from datetime import date
+from itertools import combinations
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.patheffects as pe  # noqa: E402
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+from matplotlib.axes import Axes  # noqa: E402
+from matplotlib.figure import Figure  # noqa: E402
+from matplotlib.patches import Circle, FancyBboxPatch  # noqa: E402
+from matplotlib.text import Text  # noqa: E402
+from matplotlib.transforms import Bbox  # noqa: E402
+
+from src import style  # noqa: E402
+
+SIZE_4X5 = (1080, 1350)
+MARGIN = 72
+SEGMENTS = [("npxG_p90", "npxG", style.NPXG), ("xA_p90", "xA", style.XA),
+            ("xGBuildup_p90", "xGBuildup", style.BUILDUP)]
+
+
+@dataclass(frozen=True)
+class Meta:
+    """Non-statistical inputs: labels and footer data."""
+
+    season: int
+    matchday: int | None
+    as_of: date
+    min_minutes: int
+    credit: str = "Understat"
+    stage: str | None = None   # e.g. "FINAL"; replaces "MATCHDAY n" in the overline
+    handle: str = "@BarbarosUmut07"
+    top_n: int = 10
+
+
+@dataclass(frozen=True)
+class Fonts:
+    """Font sizes in px at 1080 px width. Body >= 28 px, labels >= 24 px."""
+
+    overline: float = 24
+    headline: float = 54
+    numbers: float = 32
+    body: float = 28
+    label: float = 24
+
+
+F = Fonts()
+
+
+# --------------------------------------------------------------------------- #
+# Canvas: pixel-unit drawing helpers
+# --------------------------------------------------------------------------- #
+class Canvas:
+    """Full-figure axes with 1 unit = 1 px and y pointing down."""
+
+    def __init__(self, fig: Figure, size_px: tuple[int, int]) -> None:
+        self.fig, (self.W, self.H) = fig, size_px
+        self.ax: Axes = fig.add_axes((0, 0, 1, 1))
+        self.ax.set_xlim(0, self.W)
+        self.ax.set_ylim(self.H, 0)
+        self.ax.axis("off")
+
+    @property
+    def renderer(self):  # noqa: ANN201 - matplotlib renderer type
+        return self.fig.canvas.get_renderer()
+
+    def text(self, x: float, y: float, s: str, size: float, color: str = style.TEXT,
+             weight: str = "regular", family: str = style.BODY_FONT, ha: str = "left",
+             va: str = "top", **kw) -> Text:
+        return self.ax.text(x, y, s, fontsize=style.pt(size), color=color, fontweight=weight,
+                            family=family, ha=ha, va=va, zorder=kw.pop("zorder", 3), **kw)
+
+    def width(self, t: Text) -> float:
+        return t.get_window_extent(self.renderer).width
+
+    def measure(self, s: str, size: float, weight: str = "regular",
+                family: str = style.BODY_FONT) -> float:
+        t = self.text(0, 0, s, size, weight=weight, family=family)
+        w = self.width(t)
+        t.remove()
+        return w
+
+    def rbox(self, x: float, y: float, w: float, h: float, r: float, fc: str = "none",
+             ec: str = "none", lw: float = 0, z: float = 2) -> None:
+        """Rounded rectangle; the radius is clamped so tiny boxes stay valid."""
+        if w <= 0 or h <= 0:
+            return
+        r = min(r, w / 2, h / 2)
+        self.ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle=f"round,pad=0,rounding_size={r}",
+                                         fc=fc, ec=ec, lw=lw, zorder=z))
+
+    def line(self, x0: float, y0: float, x1: float, y1: float, color: str = style.GRID,
+             lw: float = 1.5, z: float = 1) -> None:
+        self.ax.plot([x0, x1], [y0, y1], color=color, lw=lw, zorder=z, solid_capstyle="butt")
+
+
+def fit_text(cv: Canvas, t: Text, max_w: float) -> None:
+    """Shorten text with an ellipsis until it fits ``max_w`` px."""
+    full = t.get_text()
+    for cut in range(len(full), 0, -1):
+        if cv.width(t) <= max_w:
+            return
+        t.set_text(full[:cut - 1].rstrip(" -.") + "…")
+
+
+def short_name(name: str) -> str:
+    """'Maximilian Mittelstädt' -> 'M. Mittelstädt' (single names unchanged)."""
+    parts = name.split(" ", 1)
+    return name if len(parts) == 1 else f"{parts[0][0]}. {parts[1]}"
+
+
+def fit_name(cv: Canvas, t: Text, max_w: float) -> None:
+    """Full name if it fits, else initial + surname, else ellipsis."""
+    if cv.width(t) <= max_w:
+        return
+    t.set_text(short_name(t.get_text()))
+    fit_text(cv, t, max_w)
+
+
+def wrap_lines(cv: Canvas, text: str, max_w: float, size: float, family: str,
+               weight: str, max_lines: int = 2, min_size: float = 40) -> tuple[list[str], float]:
+    """Greedy word wrap; shrinks the font until the text fits in ``max_lines``."""
+    while True:
+        lines, current = [], ""
+        for word in text.split():
+            trial = f"{current} {word}".strip()
+            if not current or cv.measure(trial, size, weight, family) <= max_w:
+                current = trial
+            else:
+                lines.append(current)
+                current = word
+        lines.append(current)
+        if len(lines) <= max_lines or size <= min_size:
+            return lines, size
+        size -= 2
+
+
+def season_label(season: int) -> str:
+    return f"{season}/{(season + 1) % 100:02d}"
+
+
+# --------------------------------------------------------------------------- #
+# Slide 1 blocks; each returns the y where the next block may start
+# --------------------------------------------------------------------------- #
+def draw_intro(cv: Canvas, y: float, headline: str, sub: str, meta: Meta,
+               sub_size: float = F.numbers, sub_color: str = style.TEXT,
+               sub_weight: str = "medium", sub_lines: int = 1) -> float:
+    """Overline, headline (up to 3 lines) and one sub-line block. Returns the bottom y."""
+    x, w = MARGIN, cv.W - 2 * MARGIN
+    md = (f" · {meta.stage.upper()}" if meta.stage
+          else f" · MATCHDAY {meta.matchday}" if meta.matchday else "")
+    cv.text(x, y, f"BUNDESLIGA {season_label(meta.season)}{md}", F.overline, style.MUTED,
+            weight="semibold")
+    y += F.overline + 28
+    lines, size = wrap_lines(cv, headline, w, F.headline, style.DISPLAY_FONT, "bold",
+                             max_lines=3)
+    step = size * 1.16
+    for i, line in enumerate(lines):
+        cv.text(x, y + i * step, line, size, family=style.DISPLAY_FONT, weight="bold")
+    y += len(lines) * step + 26
+    sub_rows, sub_px = wrap_lines(cv, sub, w, sub_size, style.BODY_FONT, sub_weight,
+                                  max_lines=sub_lines, min_size=min(sub_size, F.body))
+    for i, line in enumerate(sub_rows):
+        t = cv.text(x, y + i * sub_px * 1.3, line, sub_px, sub_color, weight=sub_weight)
+        fit_text(cv, t, w)
+    return y + (len(sub_rows) - 1) * sub_px * 1.3 + sub_px
+
+
+def _legend(cv: Canvas, x_right: float, y: float) -> None:
+    """Coloured dots + labels, right-aligned to ``x_right``, centred on ``y``."""
+    gap, dot = 28, 9
+    widths = [2 * dot + 10 + cv.measure(label, F.label) for _, label, _ in SEGMENTS]
+    x = x_right - sum(widths) - gap * (len(SEGMENTS) - 1)
+    for (_, label, color), wd in zip(SEGMENTS, widths):
+        cv.ax.add_patch(Circle((x + dot, y), dot, color=color, zorder=3))
+        cv.text(x + 2 * dot + 10, y, label, F.label, va="center_baseline")
+        x += wd + gap
+
+
+def draw_ranking(cv: Canvas, y: float, bottom: float, table: pd.DataFrame,
+                 hero: pd.Series, meta: Meta) -> None:
+    """Top-N stacked rounded bars between ``y`` and ``bottom``.
+
+    A hero ranked outside the top N gets an extra row at the end, after a gap line.
+    """
+    x, w = MARGIN, cv.W - 2 * MARGIN
+    top = table.head(meta.top_n)
+    n_top = len(top)
+    if not (top["id"] == hero["id"]).any():
+        top = pd.concat([top, table[table["id"] == hero["id"]]])
+    top = top.reset_index(drop=True)
+    cv.text(x, y, f"Attacking involvement per 90 · top {n_top}", F.label, style.MUTED)
+    cv.text(x, y + F.label + 10, f"min. {meta.min_minutes} minutes", F.label, style.MUTED)
+    _legend(cv, x + w, y + F.label + 10 + F.label / 2)
+
+    rows_y = y + 2 * F.label + 44
+    tick_h = F.label + 18
+    row_h = (bottom - tick_h - rows_y) / max(len(top), 1)
+    bar_h = min(28.0, row_h * 0.42)
+
+    rank_r = x + cv.measure(str(top["rank"].max()), F.body, "bold")
+    name_x = rank_r + 18
+    chip_w = cv.measure("WWW", F.label, "semibold") + 18
+    value_w = cv.measure("0.00", F.body, "bold")
+    bar_x = x + 430
+    chip_r = bar_x - 26
+    bar_w = x + w - value_w - 20 - bar_x
+    top_value = float(top["involvement_p90"].max())
+    step = 0.2 if 0.2 * bar_w / max(top_value, 0.2) >= 80 else 0.4
+    vmax = max(math.ceil(top_value / step - 1e-9) * step, step)
+    scale = bar_w / vmax
+    rows_bottom = rows_y + len(top) * row_h
+
+    for k in range(int(round(vmax / step)) + 1):
+        gx = bar_x + k * step * scale
+        cv.line(gx, rows_y, gx, rows_bottom)
+        cv.text(gx, rows_bottom + 12, f"{k * step:.1f}", F.label, style.MUTED, ha="center")
+
+    if len(top) > n_top:                       # hero outside the top N: gap marker
+        gy = rows_y + n_top * row_h
+        cv.ax.plot([x, x + w], [gy, gy], color=style.MUTED, lw=1.5, ls=(0, (2, 4)), zorder=1)
+    for i, row in top.iterrows():
+        cy = rows_y + (i + 0.5) * row_h
+        is_hero = row["id"] == hero["id"]
+        weight = "bold" if is_hero else "regular"
+        if is_hero:
+            cv.rbox(x - 14, cy - row_h / 2 + 5, w + 28, row_h - 10, 14,
+                    fc=style.BACKGROUND, ec=style.TEXT, lw=1.5, z=1.5)
+        cv.text(rank_r, cy, str(row["rank"]), F.body, style.MUTED if not is_hero else style.TEXT,
+                weight=weight, ha="right", va="center_baseline")
+        name = cv.text(name_x, cy, row["player_name"], F.body, weight=weight,
+                       va="center_baseline")
+        fit_name(cv, name, chip_r - chip_w - 16 - name_x)
+        cv.rbox(chip_r - chip_w, cy - 17, chip_w, 34, 8, fc=style.GRID)
+        cv.text(chip_r - chip_w / 2, cy, row["team_code"], F.label, weight="semibold",
+                ha="center", va="center_baseline")
+        left = bar_x
+        for col, _, color in SEGMENTS:
+            seg_w = float(row[col]) * scale
+            cv.rbox(left, cy - bar_h / 2, seg_w - 3, bar_h, bar_h / 2, fc=color, z=3)
+            left += seg_w
+        cv.text(x + w, cy, f"{row['involvement_p90']:.2f}", F.body, ha="right",
+                va="center_baseline", weight="bold" if is_hero else "medium")
+
+
+# ---- slide 2: scorer or builder? ----------------------------------------- #
+DOT_GREY = "#A8ADB4"       # context dots: soft, solid grey
+DOT_S = 120                # marker area (pt^2) of a context dot
+HERO_S = 430
+X_COL, Y_COL = "scorer_p90", "xGBuildup_p90"
+LABEL_GAP = 8              # px between a dot's edge and its label
+
+
+def scorer_builder(group: pd.DataFrame) -> pd.DataFrame:
+    """Adds x = npxG/90 + xA/90 (shots and final passes); y is xGBuildup/90."""
+    return group.assign(scorer_p90=group["npxG_p90"] + group["xA_p90"])
+
+
+def notable(df: pd.DataFrame, exclude: str, k: int) -> pd.DataFrame:
+    """k players furthest from the medians (standardised), at most 2 per quadrant."""
+    mx, my = df[X_COL].median(), df[Y_COL].median()
+    z = np.hypot((df[X_COL] - mx) / df[X_COL].std(), (df[Y_COL] - my) / df[Y_COL].std())
+    quad = (df[X_COL] >= mx).astype(int) * 2 + (df[Y_COL] >= my).astype(int)
+    cand = df.assign(_d=z, _q=quad)[df["id"] != exclude].sort_values("_d", ascending=False)
+    return cand.groupby("_q", group_keys=False).head(2).sort_values("_d", ascending=False).head(k)
+
+
+def _offsets(r: float) -> list[tuple[float, float, str, str]]:
+    """Label anchor offsets (display px, y up) around a dot of radius r."""
+    g = r + LABEL_GAP
+    d = g * 0.75
+    return [(g, 0, "left", "center_baseline"), (-g, 0, "right", "center_baseline"),
+            (0, g, "center", "bottom"), (0, -g, "center", "top"),
+            (d, d, "left", "bottom"), (-d, d, "right", "bottom"),
+            (d, -d, "left", "top"), (-d, -d, "right", "top")]
+
+
+def place_label(ax: Axes, row: pd.Series, size: float, weight: str, r_px: float,
+                taken: list[Bbox], dots: np.ndarray, area: Bbox) -> Text | None:
+    """Put a name next to its dot at the free spot covering the fewest dots, else skip it."""
+    renderer = ax.figure.canvas.get_renderer()
+    px, py = ax.transData.transform((row[X_COL], row[Y_COL]))
+    inv = ax.transData.inverted()
+    best, best_score = None, None
+    for dx, dy, ha, va in _offsets(r_px):
+        t = ax.text(*inv.transform((px + dx, py + dy)), row["player_name"],
+                    fontsize=style.pt(size), fontweight=weight, color=style.TEXT, ha=ha, va=va,
+                    zorder=6, path_effects=[pe.withStroke(linewidth=4,
+                                                          foreground=style.BACKGROUND)])
+        b = t.get_window_extent(renderer)
+        ok = (area.x0 <= b.x0 and b.x1 <= area.x1 and area.y0 <= b.y0 and b.y1 <= area.y1
+              and not any(b.overlaps(o) for o in taken))
+        covered = int(((dots[:, 0] >= b.x0 - 4) & (dots[:, 0] <= b.x1 + 4)
+                       & (dots[:, 1] >= b.y0 - 4) & (dots[:, 1] <= b.y1 + 4)).sum())
+        if ok and (best_score is None or covered < best_score):
+            if best is not None:
+                best.remove()
+            best, best_score = t, covered
+        else:
+            t.remove()
+    if best is not None:
+        taken.append(best.get_window_extent(renderer).padded(4))
+        best.covered = best_score  # type: ignore[attr-defined]
+    return best
+
+
+SHORTEN_COST = 3   # a shorter hero name must hide this many fewer dots to be preferred
+
+
+def place_hero_label(ax: Axes, hero: pd.Series, r_px: float, taken: list[Bbox],
+                     dots: np.ndarray, area: Bbox) -> Text | None:
+    """Full name, 'J. Surname' or surname: the free spot hiding the fewest dots wins,
+    with a small penalty per shortening step. As a last resort, any spot inside."""
+    name = hero["player_name"]
+    best, best_cost, best_taken = None, None, None
+    for step, text in enumerate(dict.fromkeys([name, short_name(name), name.split(" ", 1)[-1]])):
+        named = hero.copy()
+        named["player_name"] = text
+        trial = list(taken)
+        label = place_label(ax, named, F.body, "bold", r_px, trial, dots, area)
+        if label is None:
+            continue
+        cost = label.covered + SHORTEN_COST * step
+        if best_cost is None or cost < best_cost:
+            if best is not None:
+                best.remove()
+            best, best_cost, best_taken = label, cost, trial
+        else:
+            label.remove()
+    if best is not None:
+        taken[:] = best_taken
+        return best
+    label = place_label(ax, hero, F.body, "bold", r_px, taken[-1:], dots, area)
+    if label is None:   # nothing fits inside the plot: allow any spot on the slide
+        label = place_label(ax, hero, F.body, "bold", r_px, [], dots, ax.figure.bbox)
+    return label
+
+
+def _dot_radius_px(fig: Figure, s: float) -> float:
+    return math.sqrt(s) / 2 * fig.dpi / 72
+
+
+def draw_scatter(cv: Canvas, top: float, bottom: float, group: pd.DataFrame,
+                 hero: pd.Series, n_labels: int) -> None:
+    """Grey dots, the hero in colour, two median lines, corner labels, <= n_labels names."""
+    df = scorer_builder(group)
+    h = df[df["id"] == hero["id"]].iloc[0]
+    left, right = MARGIN + 56, cv.W - MARGIN
+    ax_box = (left, top + F.label + 18, right - left, bottom - (top + F.label + 18) - 76)
+    ax = cv.fig.add_axes((ax_box[0] / cv.W, 1 - (ax_box[1] + ax_box[3]) / cv.H,
+                          ax_box[2] / cv.W, ax_box[3] / cv.H))
+    ax.set_facecolor("none")
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+    ax.tick_params(length=0, labelsize=style.pt(F.label), colors=style.MUTED, pad=10)
+    step = 0.2
+    xmax = math.ceil(df[X_COL].max() / step + 0.25) * step
+    ymax = math.ceil(df[Y_COL].max() / step + 0.25) * step
+    ax.set_xlim(-0.02 * xmax, xmax)       # small pad so dots at 0 are not clipped
+    ax.set_ylim(-0.03 * ymax, ymax)
+    ax.set_xticks(np.arange(0, xmax + 1e-9, 0.4))
+    ax.set_yticks(np.arange(0, ymax + 1e-9, 0.2))
+    ax.xaxis.set_major_formatter(lambda v, _: f"{v:.1f}")
+    ax.yaxis.set_major_formatter(lambda v, _: "" if v == 0 else f"{v:.1f}")
+    ax.grid(True, color=style.GRID, lw=1.2, zorder=0)
+    ax.set_axisbelow(True)
+
+    mx, my = float(df[X_COL].median()), float(df[Y_COL].median())
+    ax.axvline(mx, color=style.MUTED, lw=1.3, zorder=1)
+    ax.axhline(my, color=style.MUTED, lw=1.3, zorder=1)
+
+    corner = dict(fontsize=style.pt(F.label), color=style.MUTED, fontweight="semibold",
+                  transform=ax.transAxes, zorder=4)
+    corners = [ax.text(0.015, 0.985, "Builders", ha="left", va="top", **corner),
+               ax.text(0.985, 0.985, "Do it all", ha="right", va="top", **corner),
+               ax.text(0.985, 0.015, "Scorers & creators", ha="right", va="bottom", **corner),
+               ax.text(0.015, 0.015, "Less involved", ha="left", va="bottom", **corner)]
+
+    others = df[df["id"] != hero["id"]]
+    ax.scatter(others[X_COL], others[Y_COL], s=DOT_S, color=DOT_GREY,
+               edgecolor=style.BACKGROUND, lw=1.0, zorder=2)
+    ax.scatter(h[X_COL], h[Y_COL], s=HERO_S, color=style.BUILDUP, edgecolor=style.TEXT,
+               lw=1.8, zorder=5)
+
+    cv.text(left - 56, top, "xGBuildup per 90  ↑", F.label, style.MUTED)
+    cv.text(right, bottom - F.label, "npxG + xA per 90  →", F.label, style.MUTED, ha="right")
+
+    cv.fig.canvas.draw()
+    renderer = cv.renderer
+    area = ax.get_window_extent(renderer)
+    dots = ax.transData.transform(df[[X_COL, Y_COL]].to_numpy())
+    hx, hy = ax.transData.transform((h[X_COL], h[Y_COL]))
+    r_hero, r_dot = _dot_radius_px(cv.fig, HERO_S), _dot_radius_px(cv.fig, DOT_S)
+    taken = [t.get_window_extent(renderer).padded(6) for t in corners]
+    taken.append(Bbox([[hx - r_hero, hy - r_hero], [hx + r_hero, hy + r_hero]]))
+    place_hero_label(ax, h, r_hero, taken, dots, area)
+    for _, row in notable(df, hero["id"], n_labels - 1).iterrows():
+        x0, y0 = ax.transData.transform((row[X_COL], row[Y_COL]))
+        taken.append(Bbox([[x0 - r_dot, y0 - r_dot], [x0 + r_dot, y0 + r_dot]]))
+        place_label(ax, row, F.label, "regular", r_dot, taken, dots, area)
+
+
+def draw_footer(cv: Canvas, meta: Meta) -> float:
+    """Source and date left, handle right. Returns the footer's top y."""
+    y = cv.H - MARGIN + 16 - F.label
+    x, w = MARGIN, cv.W - 2 * MARGIN
+    cv.line(x, y - 22, x + w, y - 22)
+    cv.text(x, y, f"Data: {meta.credit} · as of {meta.as_of:%d.%m.%Y}", F.label, style.MUTED)
+    cv.text(x + w, y, meta.handle, F.label, weight="semibold", ha="right")
+    return y - 22
+
+
+# --------------------------------------------------------------------------- #
+# Quality check: overlapping or clipped text
+# --------------------------------------------------------------------------- #
+def text_problems(fig: Figure, pad_px: float = 1.0) -> list[str]:
+    """Overlapping texts and texts outside the figure."""
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    boxes: list[tuple[str, Bbox]] = [
+        (t.get_text(), t.get_window_extent(renderer)) for t in fig.findobj(Text)
+        if t.get_visible() and t.get_text().strip()]
+    problems = [f"clipped: {s!r}" for s, b in boxes
+                if b.x0 < 0 or b.y0 < 0 or b.x1 > fig.bbox.width or b.y1 > fig.bbox.height]
+    for (s1, b1), (s2, b2) in combinations(boxes, 2):
+        # line boxes include ascender/descender space; ignore overlaps < 25% of a line
+        y_tol = max(pad_px, 0.25 * min(b1.height, b2.height))
+        if (min(b1.x1, b2.x1) - max(b1.x0, b2.x0) > pad_px
+                and min(b1.y1, b2.y1) - max(b1.y0, b2.y0) > y_tol):
+            problems.append(f"overlap: {s1!r} <> {s2!r}")
+    return problems
+
+
+# --------------------------------------------------------------------------- #
+# Entry points
+# --------------------------------------------------------------------------- #
+def new_canvas(size_px: tuple[int, int] = SIZE_4X5) -> Canvas:
+    style.apply_style()
+    w, h = size_px
+    return Canvas(plt.figure(figsize=(w / 100, h / 100), dpi=100), size_px)
+
+
+def render_slide1(table: pd.DataFrame, hero: pd.Series, headline: str, numbers: str,
+                  meta: Meta) -> Figure:
+    cv = new_canvas()
+    y = draw_intro(cv, MARGIN, headline, numbers, meta)
+    footer_top = draw_footer(cv, meta)
+    draw_ranking(cv, y + 64, footer_top - 28, table, hero, meta)
+    return cv.fig
+
+
+def render_slide2(group: pd.DataFrame, hero: pd.Series, meta: Meta,
+                  n_labels: int = 6) -> Figure:
+    cv = new_canvas()
+    sub = (f"Each dot is one of {len(group)} midfielders and forwards with "
+           f"{meta.min_minutes}+ minutes. Lines mark the medians.")
+    y = draw_intro(cv, MARGIN, "Scorer or builder?", sub, meta, sub_size=F.body,
+                   sub_color=style.MUTED, sub_weight="regular", sub_lines=2)
+    footer_top = draw_footer(cv, meta)
+    draw_scatter(cv, y + 44, footer_top - 24, group, hero, n_labels)
+    return cv.fig
+
+
+def slug(name: str) -> str:
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return "-".join(ascii_name.lower().split())
+
+
+def save(fig: Figure, out_dir: Path, hero_name: str, slide: str) -> list[Path]:
+    """PNG at 2x pixel density plus SVG. Returns the written paths."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stem = f"xgchain_{slug(hero_name)}_{slide}"
+    png, svg = out_dir / f"{stem}.png", out_dir / f"{stem}.svg"
+    fig.savefig(png, dpi=200)
+    fig.savefig(svg)
+    plt.close(fig)
+    return [png, svg]

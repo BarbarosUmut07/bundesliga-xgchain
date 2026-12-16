@@ -1,0 +1,1 @@
+"""Bundesliga xGChain graphic package."""
