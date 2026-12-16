@@ -18,4 +18,5 @@ filters:
 graphic:
   hero: "Joshua Kimmich"  # player name as in the data; null = the player ranked 1st
   top_n: 10               # rows in the slide-1 ranking
+  n_labels: 6             # names on the slide-2 scatter, hero included (max 6)
   handle: "@BarbarosUmut07"

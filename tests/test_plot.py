@@ -5,6 +5,7 @@ from datetime import date
 
 import matplotlib.pyplot as plt
 import pandas as pd
+from matplotlib.text import Text
 
 from src import insights, plot, process
 
@@ -36,6 +37,18 @@ def test_slide1_handles_very_long_and_short_names() -> None:
     names = ["Bo", "Maximilian Alexander Konstantin Wolfeschlegelsteinhausen-Bergerdorff",
              "X", "Konstantinos Mavropanos-Papadopoulos Junior"] + [f"P {i}" for i in range(8)]
     assert _render(names) == []
+
+
+def test_slide2_has_no_text_problems_and_at_most_six_names() -> None:
+    group = _table([f"Player {c}" for c in "ABCDEFGHIJKLMNOP"])
+    hero = group.iloc[2]
+    meta = plot.Meta(season=2025, matchday=34, as_of=date(2026, 12, 16), min_minutes=900,
+                     stage="FINAL")
+    fig = plot.render_slide2(group, hero, meta, n_labels=6)
+    names = {t.get_text() for t in fig.findobj(Text)} & set(group["player_name"])
+    assert plot.text_problems(fig) == []
+    assert hero["player_name"] in names and len(names) <= 6
+    plt.close(fig)
 
 
 def test_season_label() -> None:
