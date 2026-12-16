@@ -18,5 +18,5 @@ filters:
 graphic:
   hero: "Joshua Kimmich"  # player name as in the data; null = the player ranked 1st
   top_n: 10               # rows in the slide-1 ranking
-  n_labels: 6             # names on the slide-2 scatter, hero included (max 6)
+  labels_per_axis: 2      # slide 2 names: hero, compare, plus top N by xGBuildup/90 and by npxG+xA/90
   handle: "@BarbarosUmut07"

@@ -279,20 +279,13 @@ def scorer_builder(group: pd.DataFrame) -> pd.DataFrame:
     return group.assign(scorer_p90=group["npxG_p90"] + group["xA_p90"])
 
 
-def notable(df: pd.DataFrame, exclude: str, k: int, top_q: float = 0.85) -> pd.DataFrame:
-    """High-value outliers only: players in the top (1 - top_q) on either axis.
-
-    Ranked by how far above the median they sit on their stronger axis (in standard
-    deviations), so the least-involved players are never labelled.
-    """
-    def high(col: str) -> pd.Series:
-        return (df[col] >= df[col].quantile(top_q)) & (df[col] > df[col].median())
-
-    zx = (df[X_COL] - df[X_COL].median()) / df[X_COL].std()
-    zy = (df[Y_COL] - df[Y_COL].median()) / df[Y_COL].std()
-    cand = df.assign(_d=np.maximum(zx, zy))
-    cand = cand[(high(X_COL) | high(Y_COL)) & (df["id"] != exclude)]
-    return cand.sort_values("_d", ascending=False).head(k)
+def label_picks(df: pd.DataFrame, skip: set[str], per_axis: int) -> pd.DataFrame:
+    """Top ``per_axis`` players by xGBuildup/90, then top ``per_axis`` by npxG+xA/90,
+    leaving out the ids in ``skip`` (hero, compare) and anyone already picked."""
+    pool = df[~df["id"].isin(skip)]
+    builders = pool.nlargest(per_axis, Y_COL)
+    scorers = pool[~pool["id"].isin(builders["id"])].nlargest(per_axis, X_COL)
+    return pd.concat([builders, scorers])
 
 
 def _offsets(r: float) -> list[tuple[float, float, str, str]]:
@@ -308,18 +301,21 @@ def _offsets(r: float) -> list[tuple[float, float, str, str]]:
 def place_label(ax: Axes, row: pd.Series, size: float, weight: str, r_px: float,
                 taken: list[Bbox], dots: np.ndarray, area: Bbox,
                 lines: tuple[float, float] | None = None, dot_r: float = 0.0,
-                strict: bool = True, diagonals: bool = True) -> Text | None:
+                strict: bool = True, diagonals: bool = True,
+                spots: list[tuple[float, float, str, str]] | None = None) -> Text | None:
     """Put a name next to its dot, or skip it.
 
     strict: the label may not touch any dot (radius ``dot_r``) or cross a median line
     (display x, y in ``lines``). Not strict: the free spot covering the fewest dots wins.
     diagonals=False keeps a label directly beside, above or below its dot.
+    spots: explicit anchor offsets (display px from the dot centre), tried in order.
     """
     renderer = ax.figure.canvas.get_renderer()
     px, py = ax.transData.transform((row[X_COL], row[Y_COL]))
     inv = ax.transData.inverted()
     best, best_score = None, None
-    spots = _offsets(r_px) if diagonals else _offsets(r_px)[:4]
+    if spots is None:
+        spots = _offsets(r_px) if diagonals else _offsets(r_px)[:4]
     for dx, dy, ha, va in spots:
         t = ax.text(*inv.transform((px + dx, py + dy)), row["player_name"],
                     fontsize=style.pt(size), fontweight=weight, color=style.TEXT, ha=ha, va=va,
@@ -339,12 +335,109 @@ def place_label(ax: Axes, row: pd.Series, size: float, weight: str, r_px: float,
             if best is not None:
                 best.remove()
             best, best_score = t, covered
+            best.anchor = (px + dx, py + dy)  # type: ignore[attr-defined]
+            if strict:
+                break                     # spots are in order of preference
         else:
             t.remove()
     if best is not None:
         taken.append(best.get_window_extent(renderer).padded(4))
         best.covered = best_score  # type: ignore[attr-defined]
     return best
+
+
+LEADER_REACH = 330          # px: furthest a label's centre may move from its dot
+LEADER_MIN = 6              # px of extra gap from which a leader line is drawn
+LEADER_COST = 24            # px: a spot that needs a leader must be this much closer
+
+
+def _facing_point(px: float, py: float, x0: float, x1: float, y0: float,
+                  y1: float) -> tuple[float, float]:
+    """Midpoint of the label side that faces the dot (left/right side if the dot is
+    beside the box, top/bottom side if it is above or below)."""
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    if px < x0 or px > x1:
+        return (x0 if px < x0 else x1), cy
+    return cx, (y0 if py < y0 else y1)
+
+
+def _segment_clear(p0: tuple[float, float], p1: tuple[float, float], dots: np.ndarray,
+                   dot_r: float, lines: tuple[float, float], boxes: list[Bbox]) -> bool:
+    """A leader from p0 to p1 crosses no median line, passes no dot and no other label."""
+    (x0, y0), (x1, y1) = p0, p1
+    if (x0 - lines[0]) * (x1 - lines[0]) < 0 or (y0 - lines[1]) * (y1 - lines[1]) < 0:
+        return False
+    pts = np.array([x0, y0]) + np.linspace(0, 1, 24)[:, None] * np.array([x1 - x0, y1 - y0])
+    if len(dots):
+        d = np.hypot(pts[:, None, 0] - dots[None, :, 0], pts[:, None, 1] - dots[None, :, 1])
+        if (d <= dot_r + 3).any():
+            return False
+    return not any(((pts[:, 0] > b.x0) & (pts[:, 0] < b.x1)
+                    & (pts[:, 1] > b.y0) & (pts[:, 1] < b.y1)).any() for b in boxes)
+
+
+def place_with_leader(ax: Axes, row: pd.Series, size: float, weight: str, r_px: float,
+                      taken: list[Bbox], dots: np.ndarray, area: Bbox,
+                      lines: tuple[float, float], dot_r: float) -> Text | None:
+    """The clean spot nearest the dot: no dot, median line or other label inside it.
+    Right beside the dot when possible; further out it gets a thin leader line."""
+    renderer = ax.figure.canvas.get_renderer()
+    px, py = ax.transData.transform((row[X_COL], row[Y_COL]))
+    style_kw = dict(fontsize=style.pt(size), fontweight=weight, color=style.TEXT,
+                    zorder=6, path_effects=[pe.withStroke(linewidth=4,
+                                                          foreground=style.BACKGROUND)])
+    probe = ax.text(row[X_COL], row[Y_COL], row["player_name"], **style_kw)
+    ext = probe.get_window_extent(renderer)
+    probe.remove()
+    w, h = ext.width, ext.height
+    g = r_px + LABEL_GAP
+    pad = dot_r + 3
+    best = None
+    for cy in py + np.arange(-LEADER_REACH / 2, LEADER_REACH / 2 + 1, 6):
+        for cx in px + np.arange(-LEADER_REACH, LEADER_REACH + 1, 6):
+            x0, x1, y0, y1 = cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2
+            if x0 - 2 < px < x1 + 2 and y0 - 2 < py < y1 + 2:
+                continue                                    # on top of its own dot
+            nx, ny = _facing_point(px, py, x0, x1, y0, y1)
+            gap = math.hypot(nx - px, ny - py)
+            leader = gap > g + LEADER_MIN
+            score = gap + (LEADER_COST if leader else 0)
+            if gap < g - 0.5 or (best is not None and score >= best[0]):
+                continue
+            if not (area.x0 <= x0 and x1 <= area.x1 and area.y0 <= y0 and y1 <= area.y1):
+                continue
+            if x0 - 4 < lines[0] < x1 + 4 or y0 - 4 < lines[1] < y1 + 4:
+                continue
+            box = Bbox([[x0, y0], [x1, y1]])
+            if any(box.overlaps(o) for o in taken):
+                continue
+            if len(dots) and ((dots[:, 0] >= x0 - pad) & (dots[:, 0] <= x1 + pad)
+                              & (dots[:, 1] >= y0 - pad) & (dots[:, 1] <= y1 + pad)).any():
+                continue
+            if leader:
+                ux, uy = (nx - px) / gap, (ny - py) / gap
+                p0 = (px + ux * (r_px + 2), py + uy * (r_px + 2))
+                p1 = (nx - ux * 4, ny - uy * 4)
+                if not _segment_clear(p0, p1, dots, dot_r, lines, taken):
+                    continue
+            best = (score, cx, cy, leader, box)
+    if best is None:
+        return None
+    _, cx, cy, leader, box = best
+    inv = ax.transData.inverted()
+    t = ax.text(*inv.transform((cx, cy)), row["player_name"], ha="center", va="center",
+                **style_kw)
+    t.covered = 0  # type: ignore[attr-defined]
+    taken.append(t.get_window_extent(renderer).padded(4))
+    if leader:
+        nx, ny = _facing_point(px, py, box.x0, box.x1, box.y0, box.y1)
+        gap = math.hypot(nx - px, ny - py)
+        ux, uy = (nx - px) / gap, (ny - py) / gap
+        a = inv.transform((px + ux * (r_px + 2), py + uy * (r_px + 2)))
+        b = inv.transform((nx - ux * 4, ny - uy * 4))
+        ax.plot([a[0], b[0]], [a[1], b[1]], color=style.MUTED, lw=1.0, zorder=3,
+                solid_capstyle="round")
+    return t
 
 
 SHORTEN_COST = 3   # a shorter hero name must hide this many fewer dots to be preferred
@@ -388,11 +481,13 @@ COMPARE_S = 260
 
 
 def draw_scatter(cv: Canvas, top: float, bottom: float, group: pd.DataFrame,
-                 hero: pd.Series, n_labels: int, compare: pd.Series | None = None) -> None:
-    """Grey dots, the hero in colour, two median lines, <= n_labels names.
+                 hero: pd.Series, per_axis: int = 2,
+                 compare: pd.Series | None = None) -> None:
+    """Grey dots, the hero in colour, two median lines. Names: hero, compare, and the
+    top ``per_axis`` players by xGBuildup/90 and by npxG+xA/90.
 
-    No name may touch a dot or cross a median line; a player whose name has no clean
-    spot is skipped and the next notable player is tried instead.
+    No name may touch a dot or cross a median line. A name that cannot sit beside its
+    dot moves to the nearest clean spot with a thin leader line.
     """
     df = scorer_builder(group)
     h = df[df["id"] == hero["id"]].iloc[0]
@@ -451,21 +546,17 @@ def draw_scatter(cv: Canvas, top: float, bottom: float, group: pd.DataFrame,
         cx, cy = ax.transData.transform((c[X_COL], c[Y_COL]))
         taken.append(Bbox([[cx - r_cmp, cy - r_cmp], [cx + r_cmp, cy + r_cmp]]))
     place_hero_label(ax, h, r_hero, taken, others_than(h["id"]), area, lines, r_dot)
-    placed = 1
-    if c is not None:
-        if place_label(ax, c, F.label + 2, "semibold", r_cmp, taken, others_than(c["id"]),
-                       area, lines, r_dot) is None:
-            place_label(ax, c, F.label + 2, "semibold", r_cmp, taken, others_than(c["id"]),
-                        area, lines, r_dot, strict=False)
-        placed += 1
-    for _, row in notable(df[~df["id"].isin(focus)], hero["id"], len(df)).iterrows():
-        if placed >= n_labels:
-            break
+    picks = [(c, F.label + 2, "semibold", r_cmp)] if c is not None else []
+    picks += [(row, F.label, "regular", r_dot)
+              for _, row in label_picks(df, focus, per_axis).iterrows()]
+    for row, size, weight, r in picks:
         x0, y0 = ax.transData.transform((row[X_COL], row[Y_COL]))
-        if place_label(ax, row, F.label, "regular", r_dot, taken, others_than(row["id"]),
-                       area, lines, r_dot, diagonals=False) is not None:
-            taken.append(Bbox([[x0 - r_dot, y0 - r_dot], [x0 + r_dot, y0 + r_dot]]))
-            placed += 1
+        taken.append(Bbox([[x0 - r, y0 - r], [x0 + r, y0 + r]]))
+    for row, size, weight, r in picks:
+        if place_with_leader(ax, row, size, weight, r, taken, others_than(row["id"]),
+                             area, lines, r_dot) is None:
+            place_label(ax, row, size, weight, r, taken, others_than(row["id"]), area,
+                        lines, r_dot, strict=False)
 
 
 def draw_footer(cv: Canvas, meta: Meta) -> float:
@@ -532,14 +623,14 @@ def render_slide1(table: pd.DataFrame, hero: pd.Series, headline: str, numbers: 
 
 
 def render_slide2(group: pd.DataFrame, hero: pd.Series, meta: Meta,
-                  n_labels: int = 6, compare: pd.Series | None = None) -> Figure:
+                  per_axis: int = 2, compare: pd.Series | None = None) -> Figure:
     cv = new_canvas()
     sub = (f"Each dot is one of {len(group)} midfielders and forwards with "
            f"{meta.min_minutes}+ minutes. Lines mark the medians.")
     y = draw_intro(cv, MARGIN, "Scorer or builder?", sub, meta, sub_size=F.body,
                    sub_color=style.MUTED, sub_weight="regular", sub_lines=2)
     footer_top = draw_footer(cv, meta)
-    draw_scatter(cv, y + 44, footer_top - 24, group, hero, n_labels, compare)
+    draw_scatter(cv, y + 44, footer_top - 24, group, hero, per_axis, compare)
     return cv.fig
 
 

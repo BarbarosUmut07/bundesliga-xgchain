@@ -86,7 +86,7 @@ def print_summary(group: pd.DataFrame, hero: pd.Series, top_n: int) -> None:
     print(f"  Numbers:  {insights.stats_line(group, hero)}")
 
 
-def render_slides(group: pd.DataFrame, hero: pd.Series, meta: plot.Meta, n_labels: int,
+def render_slides(group: pd.DataFrame, hero: pd.Series, meta: plot.Meta, per_axis: int,
                   compare: pd.Series | None = None) -> None:
     """Both carousel slides for one hero (optionally compared), with the layout check."""
     cmp_line = (f"{insights.surname(compare['player_name'])}: "
@@ -95,7 +95,7 @@ def render_slides(group: pd.DataFrame, hero: pd.Series, meta: plot.Meta, n_label
     slides = {
         "slide1": plot.render_slide1(group, hero, insights.headline(hero, hero["player_name"]),
                                      insights.stats_line(group, hero), meta, compare, cmp_line),
-        "slide2": plot.render_slide2(group, hero, meta, n_labels, compare),
+        "slide2": plot.render_slide2(group, hero, meta, per_axis, compare),
     }
     stem = hero["player_name"] + (f" vs {compare['player_name']}" if compare is not None else "")
     for name, fig in slides.items():
@@ -159,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
         print_summary(group, hero, gcfg["top_n"] if hero is heroes[0] else 0)
         if compare is not None:
             print(f"  Compare:  {compare['player_name']}: {insights.stats_line(group, compare)}")
-        render_slides(group, hero, meta, gcfg.get("n_labels", 6), compare)
+        render_slides(group, hero, meta, gcfg.get("labels_per_axis", 2), compare)
         print()
     return 0
 

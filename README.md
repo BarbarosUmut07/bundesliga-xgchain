@@ -147,7 +147,7 @@ ERROR: 'Jonas' matches 2 players: Jonas Hofmann, Jonas Föhrenbach. Use the full
 | `filters.positions` | `attacking` (M or F) or `outfield` (everyone except goalkeepers). |
 | `graphic.hero` | Player name; `null` = the player ranked 1st. |
 | `graphic.top_n` | Rows in the slide-1 ranking. |
-| `graphic.n_labels` | Names on slide 2, hero included (max 6). |
+| `graphic.labels_per_axis` | Slide 2 names the hero, the compare player, and the top N by xGBuildup/90 and by npxG+xA/90 (default 2, so 6 names with a compare player). A name that can't sit beside its dot gets a thin leader line. |
 | `graphic.handle` | Handle shown in the footer. |
 
 ### Project layout
