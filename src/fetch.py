@@ -224,7 +224,7 @@ def matchday_info(data: dict[str, Any]) -> tuple[int | None, datetime | None]:
 def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Fetch and cache Understat league data.")
     parser.add_argument("--league", default="Bundesliga")
-    parser.add_argument("--season", type=int, default=2026)
+    parser.add_argument("--season", type=int, default=2025)
     parser.add_argument("--refresh", action="store_true", help="ignore today's cache")
     args = parser.parse_args(argv)
     try:
