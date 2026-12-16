@@ -41,6 +41,8 @@ class Meta:
     matchday: int | None
     as_of: date
     min_minutes: int
+    credit: str = "Understat"
+    stage: str | None = None   # e.g. "FINAL"; replaces "MATCHDAY n" in the overline
     handle: str = "@BarbarosUmut07"
     top_n: int = 10
 
@@ -156,7 +158,8 @@ def season_label(season: int) -> str:
 # --------------------------------------------------------------------------- #
 def draw_intro(cv: Canvas, y: float, headline: str, numbers: str, meta: Meta) -> float:
     x, w = MARGIN, cv.W - 2 * MARGIN
-    md = f" · MATCHDAY {meta.matchday}" if meta.matchday else ""
+    md = (f" · {meta.stage.upper()}" if meta.stage
+          else f" · MATCHDAY {meta.matchday}" if meta.matchday else "")
     cv.text(x, y, f"BUNDESLIGA {season_label(meta.season)}{md}", F.overline, style.MUTED,
             weight="semibold")
     y += F.overline + 28
@@ -196,18 +199,19 @@ def draw_ranking(cv: Canvas, y: float, bottom: float, table: pd.DataFrame,
     row_h = (bottom - tick_h - rows_y) / max(len(top), 1)
     bar_h = min(28.0, row_h * 0.42)
 
-    rank_r = x + 34
-    name_x = x + 52
+    rank_r = x + cv.measure("10", F.body, "bold")
+    name_x = rank_r + 18
     chip_w = cv.measure("WWW", F.label, "semibold") + 18
-    value_w = cv.measure("0.00", F.body, "bold", style.DISPLAY_FONT)
+    value_w = cv.measure("0.00", F.body, "bold")
     bar_x = x + 430
     chip_r = bar_x - 26
     bar_w = x + w - value_w - 20 - bar_x
-    vmax = max(math.ceil(float(top["involvement_p90"].max()) / 0.2 - 1e-9) * 0.2, 0.2)
+    top_value = float(top["involvement_p90"].max())
+    step = 0.2 if 0.2 * bar_w / max(top_value, 0.2) >= 80 else 0.4
+    vmax = max(math.ceil(top_value / step - 1e-9) * step, step)
     scale = bar_w / vmax
     rows_bottom = rows_y + len(top) * row_h
 
-    step = 0.2 if 0.2 * scale >= 80 else 0.4
     for k in range(int(round(vmax / step)) + 1):
         gx = bar_x + k * step * scale
         cv.line(gx, rows_y, gx, rows_bottom)
@@ -234,8 +238,7 @@ def draw_ranking(cv: Canvas, y: float, bottom: float, table: pd.DataFrame,
             cv.rbox(left, cy - bar_h / 2, seg_w - 3, bar_h, bar_h / 2, fc=color, z=3)
             left += seg_w
         cv.text(x + w, cy, f"{row['involvement_p90']:.2f}", F.body, ha="right",
-                va="center_baseline", family=style.DISPLAY_FONT,
-                weight="bold" if is_hero else "medium")
+                va="center_baseline", weight="bold" if is_hero else "medium")
 
 
 def draw_footer(cv: Canvas, meta: Meta) -> float:
@@ -243,7 +246,7 @@ def draw_footer(cv: Canvas, meta: Meta) -> float:
     y = cv.H - MARGIN + 16 - F.label
     x, w = MARGIN, cv.W - 2 * MARGIN
     cv.line(x, y - 22, x + w, y - 22)
-    cv.text(x, y, f"Data: Understat · as of {meta.as_of:%d.%m.%Y}", F.label, style.MUTED)
+    cv.text(x, y, f"Data: {meta.credit} · as of {meta.as_of:%d.%m.%Y}", F.label, style.MUTED)
     cv.text(x + w, y, meta.handle, F.label, weight="semibold", ha="right")
     return y - 22
 

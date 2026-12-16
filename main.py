@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import argparse
 import sys
+from dataclasses import dataclass
 from datetime import date
 
 import pandas as pd
 
-from src import fetch, insights, plot, process
+from src import archive, fetch, insights, plot, process
 
 TABLE_COLUMNS = ["rank", "player_name", "team_code", "position", "time", "npxG_p90",
                  "xA_p90", "xGBuildup_p90", "involvement_p90", "buildup_share", "xGChain_p90"]
@@ -20,12 +21,46 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
-def load_league(args: argparse.Namespace, cfg: dict) -> tuple[dict, date]:
-    """League payload and the date it was fetched."""
-    snap = fetch.fetch_league(cfg["data"]["league"], cfg["data"]["season"],
-                              refresh=args.refresh, user_agent=cfg["data"]["user_agent"])
-    print(f"Data: {'cache' if snap.from_cache else 'download'} {snap.cache_path.name}")
-    return snap.data, date.fromisoformat(snap.cache_path.stem.rsplit("_", 1)[-1])
+@dataclass(frozen=True)
+class League:
+    """Players plus the labels that depend on where the data came from."""
+
+    players: pd.DataFrame
+    as_of: date                 # fetch date
+    matchday: int | None
+    credit: str
+
+
+def load_from_archive(args: argparse.Namespace, cfg: dict) -> League:
+    d = cfg["data"]
+    snap = archive.fetch_archive(d["league"], d["season"], refresh=args.refresh,
+                                 user_agent=d["user_agent"])
+    rounds, last = archive.season_info(snap)
+    print(f"Data: xGTables archive ({'cache' if snap.from_cache else 'download'}), "
+          f"{rounds} matches per club, last match {last:%d.%m.%Y}")
+    return League(archive.players_frame(snap), snap.fetched_on, rounds, archive.CREDIT)
+
+
+def load_from_understat(args: argparse.Namespace, cfg: dict) -> League:
+    d = cfg["data"]
+    snap = fetch.fetch_league(d["league"], d["season"], refresh=args.refresh,
+                              user_agent=d["user_agent"])
+    matchday, last = fetch.matchday_info(snap.data)
+    print(f"Data: understat.com ({'cache' if snap.from_cache else 'download'}) "
+          f"{snap.cache_path.name}, matchday {matchday}")
+    as_of = date.fromisoformat(snap.cache_path.stem.rsplit("_", 1)[-1])
+    return League(fetch.players_frame(snap.data), as_of, matchday, "Understat")
+
+
+def load_league(args: argparse.Namespace, cfg: dict) -> League:
+    """The configured source; the archive falls back to understat.com, and says so."""
+    if cfg["data"].get("source", "xgtables") == "understat":
+        return load_from_understat(args, cfg)
+    try:
+        return load_from_archive(args, cfg)
+    except archive.ArchiveUnavailable as exc:
+        print(f"xGTables archive failed ({exc}); trying understat.com instead.", file=sys.stderr)
+        return load_from_understat(args, cfg)
 
 
 def print_summary(group: pd.DataFrame, hero: pd.Series, top_n: int) -> None:
@@ -46,19 +81,18 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     cfg = process.load_config()
     try:
-        data, as_of = load_league(args, cfg)
-    except (fetch.UnderstatUnavailable, Exception) as exc:  # noqa: BLE001 - report and exit
+        league = load_league(args, cfg)
+    except (archive.ArchiveUnavailable, fetch.UnderstatUnavailable, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
-    players = fetch.players_frame(data)
-    matchday, last = fetch.matchday_info(data)
+    players = league.players
     flt = cfg["filters"]
     everyone = process.add_metrics(players)
     group = process.build_table(players, flt["min_minutes"], flt["positions"])
     path = process.save_table(group, cfg["data"]["season"])
     print(f"Players: {len(players)} total, {len(group)} after filter "
           f"(>= {flt['min_minutes']} min, {flt['positions']}). Saved {path.relative_to(process.ROOT)}")
-    print(f"Matchday {matchday}, latest match {last:%d.%m.%Y}\n" if last else "")
+    print()
     unmapped = process.unmapped_teams(players["team_title"])
     if unmapped:
         print("Team codes using the fallback (please confirm): "
@@ -71,8 +105,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     print_summary(group, hero, cfg["graphic"]["top_n"])
     gcfg = cfg["graphic"]
-    meta = plot.Meta(season=cfg["data"]["season"], matchday=matchday, as_of=as_of,
-                     min_minutes=flt["min_minutes"], handle=gcfg["handle"], top_n=gcfg["top_n"])
+    meta = plot.Meta(season=cfg["data"]["season"], matchday=league.matchday,
+                     as_of=league.as_of, min_minutes=flt["min_minutes"], credit=league.credit,
+                     stage=cfg["data"].get("stage"), handle=gcfg["handle"], top_n=gcfg["top_n"])
     fig = plot.render_slide1(group, hero, insights.headline(hero, hero["player_name"]),
                              insights.stats_line(group, hero), meta)
     for problem in plot.text_problems(fig):
