@@ -195,10 +195,17 @@ def _legend(cv: Canvas, x_right: float, y: float) -> None:
 
 def draw_ranking(cv: Canvas, y: float, bottom: float, table: pd.DataFrame,
                  hero: pd.Series, meta: Meta) -> None:
-    """Top-N stacked rounded bars between ``y`` and ``bottom``."""
+    """Top-N stacked rounded bars between ``y`` and ``bottom``.
+
+    A hero ranked outside the top N gets an extra row at the end, after a gap line.
+    """
     x, w = MARGIN, cv.W - 2 * MARGIN
-    top = table.head(meta.top_n).reset_index(drop=True)
-    cv.text(x, y, f"Attacking involvement per 90 · top {len(top)}", F.label, style.MUTED)
+    top = table.head(meta.top_n)
+    n_top = len(top)
+    if not (top["id"] == hero["id"]).any():
+        top = pd.concat([top, table[table["id"] == hero["id"]]])
+    top = top.reset_index(drop=True)
+    cv.text(x, y, f"Attacking involvement per 90 · top {n_top}", F.label, style.MUTED)
     cv.text(x, y + F.label + 10, f"min. {meta.min_minutes} minutes", F.label, style.MUTED)
     _legend(cv, x + w, y + F.label + 10 + F.label / 2)
 
@@ -207,7 +214,7 @@ def draw_ranking(cv: Canvas, y: float, bottom: float, table: pd.DataFrame,
     row_h = (bottom - tick_h - rows_y) / max(len(top), 1)
     bar_h = min(28.0, row_h * 0.42)
 
-    rank_r = x + cv.measure("10", F.body, "bold")
+    rank_r = x + cv.measure(str(top["rank"].max()), F.body, "bold")
     name_x = rank_r + 18
     chip_w = cv.measure("WWW", F.label, "semibold") + 18
     value_w = cv.measure("0.00", F.body, "bold")
@@ -225,6 +232,9 @@ def draw_ranking(cv: Canvas, y: float, bottom: float, table: pd.DataFrame,
         cv.line(gx, rows_y, gx, rows_bottom)
         cv.text(gx, rows_bottom + 12, f"{k * step:.1f}", F.label, style.MUTED, ha="center")
 
+    if len(top) > n_top:                       # hero outside the top N: gap marker
+        gy = rows_y + n_top * row_h
+        cv.ax.plot([x, x + w], [gy, gy], color=style.MUTED, lw=1.5, ls=(0, (2, 4)), zorder=1)
     for i, row in top.iterrows():
         cy = rows_y + (i + 0.5) * row_h
         is_hero = row["id"] == hero["id"]
@@ -306,7 +316,40 @@ def place_label(ax: Axes, row: pd.Series, size: float, weight: str, r_px: float,
             t.remove()
     if best is not None:
         taken.append(best.get_window_extent(renderer).padded(4))
+        best.covered = best_score  # type: ignore[attr-defined]
     return best
+
+
+SHORTEN_COST = 3   # a shorter hero name must hide this many fewer dots to be preferred
+
+
+def place_hero_label(ax: Axes, hero: pd.Series, r_px: float, taken: list[Bbox],
+                     dots: np.ndarray, area: Bbox) -> Text | None:
+    """Full name, 'J. Surname' or surname: the free spot hiding the fewest dots wins,
+    with a small penalty per shortening step. As a last resort, any spot inside."""
+    name = hero["player_name"]
+    best, best_cost, best_taken = None, None, None
+    for step, text in enumerate(dict.fromkeys([name, short_name(name), name.split(" ", 1)[-1]])):
+        named = hero.copy()
+        named["player_name"] = text
+        trial = list(taken)
+        label = place_label(ax, named, F.body, "bold", r_px, trial, dots, area)
+        if label is None:
+            continue
+        cost = label.covered + SHORTEN_COST * step
+        if best_cost is None or cost < best_cost:
+            if best is not None:
+                best.remove()
+            best, best_cost, best_taken = label, cost, trial
+        else:
+            label.remove()
+    if best is not None:
+        taken[:] = best_taken
+        return best
+    label = place_label(ax, hero, F.body, "bold", r_px, taken[-1:], dots, area)
+    if label is None:   # nothing fits inside the plot: allow any spot on the slide
+        label = place_label(ax, hero, F.body, "bold", r_px, [], dots, ax.figure.bbox)
+    return label
 
 
 def _dot_radius_px(fig: Figure, s: float) -> float:
@@ -366,7 +409,7 @@ def draw_scatter(cv: Canvas, top: float, bottom: float, group: pd.DataFrame,
     r_hero, r_dot = _dot_radius_px(cv.fig, HERO_S), _dot_radius_px(cv.fig, DOT_S)
     taken = [t.get_window_extent(renderer).padded(6) for t in corners]
     taken.append(Bbox([[hx - r_hero, hy - r_hero], [hx + r_hero, hy + r_hero]]))
-    place_label(ax, h, F.body, "bold", r_hero, taken, dots, area)
+    place_hero_label(ax, h, r_hero, taken, dots, area)
     for _, row in notable(df, hero["id"], n_labels - 1).iterrows():
         x0, y0 = ax.transData.transform((row[X_COL], row[Y_COL]))
         taken.append(Bbox([[x0 - r_dot, y0 - r_dot], [x0 + r_dot, y0 + r_dot]]))
