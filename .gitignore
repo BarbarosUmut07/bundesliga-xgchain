@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Project specific ---
+# Cached raw Understat responses (re-downloadable, dated)
+data/raw/*
+!data/raw/.gitkeep

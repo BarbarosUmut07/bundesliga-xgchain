@@ -1,0 +1,22 @@
+# Configuration for the "Hidden Architects" xGChain graphic.
+
+data:
+  league: Bundesliga
+  season: 2025            # labelled by start year (2025 = 2025/26)
+  # "xgtables": Understat's archived seasons as CSV from xgtables.io (understat.com is
+  # offline since Nov 2026); falls back to understat.com if the archive fails.
+  # "understat": understat.com only.
+  source: xgtables
+  stage: FINAL            # overline after the season, e.g. FINAL; null = "MATCHDAY n"
+  user_agent: "bundesliga-xgchain/0.1 (non-commercial football analysis)"
+
+filters:
+  min_minutes: 900        # 900+ for a full season
+  # "attacking" = position contains M or F; "outfield" = every position except goalkeepers
+  positions: attacking
+
+graphic:
+  hero: "Joshua Kimmich"  # player name as in the data; null = the player ranked 1st
+  top_n: 10               # rows in the slide-1 ranking
+  n_labels: 6             # names on the slide-2 scatter, hero included (max 6)
+  handle: "@BarbarosUmut07"
