@@ -124,7 +124,7 @@ def test_stats_line(small_group) -> None:
     _, group = small_group
     hero = group[group["player_name"] == "Player Two"].iloc[0]
     # Player Two: 8 / 900 * 90 = 0.80 per 90 (2nd); xGBuildup 5 / 900 * 90 = 0.50 (1st)
-    assert insights.stats_line(group, hero) == "0.80 per 90 · 2nd | 0.50 xGBuildup per 90 · 1st"
+    assert insights.stats_line(group, hero) == "0.80 involvement per 90 · 2nd | 0.50 xGBuildup per 90 · 1st"
 
 
 def test_hero_lookup_is_accent_and_case_insensitive() -> None:

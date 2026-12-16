@@ -34,6 +34,7 @@ class League:
     as_of: date                 # fetch date
     matchday: int | None
     credit: str
+    season_end: date | None = None   # last match, when the season is finished
 
 
 def load_from_archive(args: argparse.Namespace, cfg: dict) -> League:
@@ -43,7 +44,9 @@ def load_from_archive(args: argparse.Namespace, cfg: dict) -> League:
     rounds, last = archive.season_info(snap)
     print(f"Data: xGTables archive ({'cache' if snap.from_cache else 'download'}), "
           f"{rounds} matches per club, last match {last:%d.%m.%Y}")
-    return League(archive.players_frame(snap), snap.fetched_on, rounds, archive.CREDIT)
+    finished = last < snap.fetched_on and bool(d.get("stage"))
+    return League(archive.players_frame(snap), snap.fetched_on, rounds, archive.CREDIT,
+                  last if finished else None)
 
 
 def load_from_understat(args: argparse.Namespace, cfg: dict) -> League:
@@ -86,7 +89,8 @@ def print_summary(group: pd.DataFrame, hero: pd.Series, top_n: int) -> None:
 def render_slides(group: pd.DataFrame, hero: pd.Series, meta: plot.Meta, n_labels: int,
                   compare: pd.Series | None = None) -> None:
     """Both carousel slides for one hero (optionally compared), with the layout check."""
-    cmp_line = (f"{compare['player_name']}: {insights.stats_line(group, compare)}"
+    cmp_line = (f"{insights.surname(compare['player_name'])}: "
+                f"{insights.stats_line(group, compare)}"
                 if compare is not None else None)
     slides = {
         "slide1": plot.render_slide1(group, hero, insights.headline(hero, hero["player_name"]),
@@ -124,6 +128,7 @@ def main(argv: list[str] | None = None) -> int:
     gcfg = cfg["graphic"]
     meta = plot.Meta(season=cfg["data"]["season"], matchday=league.matchday,
                      as_of=league.as_of, min_minutes=flt["min_minutes"], credit=league.credit,
+                     season_end=league.season_end,
                      stage=cfg["data"].get("stage"), handle=gcfg["handle"], top_n=gcfg["top_n"])
     if args.top is not None:
         if args.top < 1:
