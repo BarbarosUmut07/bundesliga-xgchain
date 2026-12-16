@@ -16,6 +16,6 @@ filters:
   positions: attacking
 
 graphic:
-  hero: null              # player name as in the data; null = the player ranked 1st
+  hero: "Joshua Kimmich"  # player name as in the data; null = the player ranked 1st
   top_n: 10               # rows in the slide-1 ranking
   handle: "@BarbarosUmut07"
