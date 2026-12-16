@@ -147,9 +147,9 @@ def headline(hero: pd.Series, name: str | None = None) -> str:
 
 
 def stats_line(group: pd.DataFrame, hero: pd.Series) -> str:
-    """'0.88 per 90 · 6th | 69% from buildup · 1st' (ranks within the group)."""
+    """'1.26 per 90 · 7th | 0.87 xGBuildup per 90 · 1st' (ranks within the group)."""
     pid = hero["id"]
     inv_rank = rank_of(group, "involvement_p90", pid)
-    share_rank = rank_of(group, "buildup_share", pid)
+    build_rank = rank_of(group, "xGBuildup_p90", pid)
     return (f"{hero['involvement_p90']:.2f} per 90 · {ordinal(inv_rank)} | "
-            f"{hero['buildup_share']:.0%} from buildup · {ordinal(share_rank)}")
+            f"{hero['xGBuildup_p90']:.2f} xGBuildup per 90 · {ordinal(build_rank)}")

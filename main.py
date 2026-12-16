@@ -110,10 +110,13 @@ def main(argv: list[str] | None = None) -> int:
                      stage=cfg["data"].get("stage"), handle=gcfg["handle"], top_n=gcfg["top_n"])
     fig = plot.render_slide1(group, hero, insights.headline(hero, hero["player_name"]),
                              insights.stats_line(group, hero), meta)
-    for problem in plot.text_problems(fig):
-        print(f"  layout check (slide 1): {problem}")
-    for out in plot.save(fig, process.ROOT / "output", hero["player_name"], "slide1"):
-        print(f"Saved {out.relative_to(process.ROOT)}")
+    slides = {"slide1": fig,
+              "slide2": plot.render_slide2(group, hero, meta, gcfg.get("n_labels", 6))}
+    for name, figure in slides.items():
+        for problem in plot.text_problems(figure):
+            print(f"  layout check ({name}): {problem}")
+        for out in plot.save(figure, process.ROOT / "output", hero["player_name"], name):
+            print(f"Saved {out.relative_to(process.ROOT)}")
     return 0
 
 
