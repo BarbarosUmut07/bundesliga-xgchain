@@ -279,14 +279,20 @@ def scorer_builder(group: pd.DataFrame) -> pd.DataFrame:
     return group.assign(scorer_p90=group["npxG_p90"] + group["xA_p90"])
 
 
-def notable(df: pd.DataFrame, exclude: str, k: int) -> pd.DataFrame:
-    """k players furthest from the medians (standardised), at most 2 per quadrant."""
-    mx, my = df[X_COL].median(), df[Y_COL].median()
-    z = np.hypot((df[X_COL] - mx) / df[X_COL].std(), (df[Y_COL] - my) / df[Y_COL].std())
-    quad = (df[X_COL] >= mx).astype(int) * 2 + (df[Y_COL] >= my).astype(int)
-    cand = df.assign(_d=z, _q=quad)[df["id"] != exclude].sort_values("_d", ascending=False)
-    first = cand.groupby("_q", group_keys=False).head(2).sort_values("_d", ascending=False)
-    return pd.concat([first, cand.drop(first.index)]).head(k)
+def notable(df: pd.DataFrame, exclude: str, k: int, top_q: float = 0.85) -> pd.DataFrame:
+    """High-value outliers only: players in the top (1 - top_q) on either axis.
+
+    Ranked by how far above the median they sit on their stronger axis (in standard
+    deviations), so the least-involved players are never labelled.
+    """
+    def high(col: str) -> pd.Series:
+        return (df[col] >= df[col].quantile(top_q)) & (df[col] > df[col].median())
+
+    zx = (df[X_COL] - df[X_COL].median()) / df[X_COL].std()
+    zy = (df[Y_COL] - df[Y_COL].median()) / df[Y_COL].std()
+    cand = df.assign(_d=np.maximum(zx, zy))
+    cand = cand[(high(X_COL) | high(Y_COL)) & (df["id"] != exclude)]
+    return cand.sort_values("_d", ascending=False).head(k)
 
 
 def _offsets(r: float) -> list[tuple[float, float, str, str]]:

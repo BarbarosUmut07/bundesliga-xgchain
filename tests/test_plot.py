@@ -78,3 +78,14 @@ def test_compare_player_is_shown_on_both_slides() -> None:
 def test_season_label() -> None:
     assert plot.season_label(2026) == "2026/27"
     assert plot.season_label(2099) == "2099/00"
+
+
+def test_notable_only_picks_high_value_outliers() -> None:
+    df = pd.DataFrame({"id": [str(i) for i in range(20)],
+                       plot.X_COL: [0.1 * i for i in range(20)],
+                       plot.Y_COL: [0.5] * 19 + [3.0]})
+    picked = plot.notable(df, exclude="19", k=10)
+    assert len(picked) > 0
+    assert "0" not in set(picked["id"])          # the least involved player
+    assert "19" not in set(picked["id"])         # excluded (hero)
+    assert (picked[plot.X_COL] >= df[plot.X_COL].quantile(0.85)).all()
