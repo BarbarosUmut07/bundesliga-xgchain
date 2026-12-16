@@ -29,6 +29,10 @@ def ordinal(n: int) -> str:
     return f"{n}{suffix}"
 
 
+class AmbiguousPlayer(HeroError):
+    """More than one player matches the given name."""
+
+
 def _norm(text: str) -> str:
     """Lowercase, accent-free version of a name for matching."""
     decomposed = unicodedata.normalize("NFKD", text)
@@ -46,7 +50,8 @@ def find_player(df: pd.DataFrame, name: str) -> pd.Series:
         return hits.iloc[0]
     if hits.empty:
         raise HeroError(f"No player matching {name!r}.")
-    raise HeroError(f"{name!r} is ambiguous: {', '.join(hits['player_name'].head(5))}")
+    raise AmbiguousPlayer(f"{name!r} matches {len(hits)} players: "
+                          f"{', '.join(hits['player_name'].head(5))}. Use the full name.")
 
 
 def select_hero(group: pd.DataFrame, name: str | None, everyone: pd.DataFrame | None = None,
@@ -59,11 +64,15 @@ def select_hero(group: pd.DataFrame, name: str | None, everyone: pd.DataFrame | 
         return group.iloc[0]
     try:
         return find_player(group, name)
+    except AmbiguousPlayer:
+        raise
     except HeroError:
         if everyone is None:
             raise
         try:
             row = find_player(everyone, name)
+        except AmbiguousPlayer:
+            raise
         except HeroError:
             raise HeroError(f"No player matching {name!r} in the data.") from None
         mins = int(row["time"])

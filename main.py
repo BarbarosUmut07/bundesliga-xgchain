@@ -1,4 +1,4 @@
-"""CLI: python main.py [--refresh] [--hero "Name"]"""
+"""CLI: python main.py [--refresh] [--hero "Name" | --top N]"""
 from __future__ import annotations
 
 import argparse
@@ -17,7 +17,10 @@ TABLE_COLUMNS = ["rank", "player_name", "team_code", "position", "time", "npxG_p
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Bundesliga xGChain graphic.")
     p.add_argument("--refresh", action="store_true", help="re-download even if today's cache exists")
-    p.add_argument("--hero", help="player name (default: config, else the player ranked 1st)")
+    who = p.add_mutually_exclusive_group()
+    who.add_argument("--hero", help="player name (default: config, else the player ranked 1st)")
+    who.add_argument("--top", type=int, metavar="N",
+                     help="render slides for each of the top N players in one run")
     return p.parse_args(argv)
 
 
@@ -64,8 +67,9 @@ def load_league(args: argparse.Namespace, cfg: dict) -> League:
 
 
 def print_summary(group: pd.DataFrame, hero: pd.Series, top_n: int) -> None:
-    with pd.option_context("display.width", 200, "display.float_format", "{:.2f}".format):
-        print(group[TABLE_COLUMNS].head(top_n).to_string(index=False))
+    if top_n:
+        with pd.option_context("display.width", 200, "display.float_format", "{:.2f}".format):
+            print(group[TABLE_COLUMNS].head(top_n).to_string(index=False))
     kpis = insights.hero_kpis(group, hero)
     print(f"\nHero: {hero['player_name']} ({hero['team_code']}), rank {hero['rank']} of {len(group)}")
     for k in kpis:
@@ -75,6 +79,20 @@ def print_summary(group: pd.DataFrame, hero: pd.Series, top_n: int) -> None:
     print(f"  Split npxG/xA/xGBuildup: hero {split} | group avg {avg}")
     print(f"  Headline: {insights.headline(hero, hero['player_name'])}")
     print(f"  Numbers:  {insights.stats_line(group, hero)}")
+
+
+def render_slides(group: pd.DataFrame, hero: pd.Series, meta: plot.Meta, n_labels: int) -> None:
+    """Both carousel slides for one hero, with the automatic layout check."""
+    slides = {
+        "slide1": plot.render_slide1(group, hero, insights.headline(hero, hero["player_name"]),
+                                     insights.stats_line(group, hero), meta),
+        "slide2": plot.render_slide2(group, hero, meta, n_labels),
+    }
+    for name, fig in slides.items():
+        for problem in plot.text_problems(fig):
+            print(f"  layout check ({name}): {problem}")
+        for out in plot.save(fig, process.ROOT / "output", hero["player_name"], name):
+            print(f"Saved {out.relative_to(process.ROOT)}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -97,26 +115,26 @@ def main(argv: list[str] | None = None) -> int:
     if unmapped:
         print("Team codes using the fallback (please confirm): "
               + ", ".join(f"{t}={process.team_code(t)}" for t in unmapped) + "\n")
-    try:
-        hero = insights.select_hero(group, args.hero or cfg["graphic"]["hero"],
-                                    everyone, flt["min_minutes"])
-    except insights.HeroError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 2
-    print_summary(group, hero, cfg["graphic"]["top_n"])
     gcfg = cfg["graphic"]
     meta = plot.Meta(season=cfg["data"]["season"], matchday=league.matchday,
                      as_of=league.as_of, min_minutes=flt["min_minutes"], credit=league.credit,
                      stage=cfg["data"].get("stage"), handle=gcfg["handle"], top_n=gcfg["top_n"])
-    fig = plot.render_slide1(group, hero, insights.headline(hero, hero["player_name"]),
-                             insights.stats_line(group, hero), meta)
-    slides = {"slide1": fig,
-              "slide2": plot.render_slide2(group, hero, meta, gcfg.get("n_labels", 6))}
-    for name, figure in slides.items():
-        for problem in plot.text_problems(figure):
-            print(f"  layout check ({name}): {problem}")
-        for out in plot.save(figure, process.ROOT / "output", hero["player_name"], name):
-            print(f"Saved {out.relative_to(process.ROOT)}")
+    if args.top is not None:
+        if args.top < 1:
+            print("ERROR: --top needs a number of 1 or more.", file=sys.stderr)
+            return 2
+        heroes = [row for _, row in group.head(args.top).iterrows()]
+    else:
+        try:
+            heroes = [insights.select_hero(group, args.hero or gcfg["hero"], everyone,
+                                           flt["min_minutes"])]
+        except insights.HeroError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 2
+    for hero in heroes:
+        print_summary(group, hero, gcfg["top_n"] if hero is heroes[0] else 0)
+        render_slides(group, hero, meta, gcfg.get("n_labels", 6))
+        print()
     return 0
 
 

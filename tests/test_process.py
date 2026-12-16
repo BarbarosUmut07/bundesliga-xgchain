@@ -168,3 +168,11 @@ def test_headline_names_the_hero() -> None:
     assert insights.headline(hero, "Harry Kane").startswith("Most of Harry Kane’s")
     assert insights.headline(hero, "Lukas Nmecha").startswith("Most of Lukas Nmecha’s")
     assert insights.possessive("Gross") == "Gross’"
+
+
+def test_ambiguous_hero_is_reported_not_hidden(small_group) -> None:
+    everyone, group = small_group
+    with pytest.raises(insights.AmbiguousPlayer, match="matches 2 players"):
+        insights.select_hero(group, "Player T", everyone, 600)   # Player Two, Player Three
+    with pytest.raises(insights.HeroError, match="No player matching"):
+        insights.select_hero(group, "Nobody", everyone, 600)

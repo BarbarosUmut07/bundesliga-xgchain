@@ -51,6 +51,17 @@ def test_slide2_has_no_text_problems_and_at_most_six_names() -> None:
     plt.close(fig)
 
 
+def test_hero_outside_top_n_gets_its_own_row() -> None:
+    group = _table([f"Player {c}" for c in "ABCDEFGHIJKLMNOP"])
+    hero = group.iloc[13]                       # ranked 14th, outside the top 10
+    meta = plot.Meta(season=2025, matchday=34, as_of=date(2026, 12, 16), min_minutes=900)
+    fig = plot.render_slide1(group, hero, "Headline.", "Numbers.", meta)
+    texts = [t.get_text() for t in fig.findobj(Text)]
+    assert hero["player_name"] in texts and str(hero["rank"]) in texts
+    assert plot.text_problems(fig) == []
+    plt.close(fig)
+
+
 def test_season_label() -> None:
     assert plot.season_label(2026) == "2026/27"
     assert plot.season_label(2099) == "2099/00"
