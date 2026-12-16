@@ -10,7 +10,7 @@ player (the "hero").
 
 | Slide 1: the ranking | Slide 2: scorer or builder? |
 |---|---|
-| ![Slide 1: top 10 by attacking involvement, Joshua Kimmich highlighted](output/xgchain_joshua-kimmich_slide1.png) | ![Slide 2: npxG + xA vs xGBuildup per 90, Joshua Kimmich highlighted](output/xgchain_joshua-kimmich_slide2.png) |
+| ![Slide 1: top 10 by attacking involvement, Joshua Kimmich highlighted and Harry Kane outlined](output/xgchain_joshua-kimmich-vs-harry-kane_slide1.png) | ![Slide 2: npxG + xA vs xGBuildup per 90, Joshua Kimmich and Harry Kane highlighted](output/xgchain_joshua-kimmich-vs-harry-kane_slide2.png) |
 
 Season shown: **Bundesliga 2025/26, final table** (understat.com has been offline
 since November 2026; see [Data](#data)).

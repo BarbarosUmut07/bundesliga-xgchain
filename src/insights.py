@@ -128,6 +128,11 @@ def group_split(group: pd.DataFrame) -> tuple[float, float, float]:
     return value_split(group[list(SPLIT_COLUMNS)].mean())
 
 
+def surname(name: str) -> str:
+    """'Harry Kane' -> 'Kane'; single names stay as they are."""
+    return name.split(" ", 1)[-1]
+
+
 def possessive(name: str) -> str:
     """'Jan Rotro' -> 'Jan Rotro’s'; names ending in s get a bare apostrophe."""
     return f"{name}’" if name.endswith("s") else f"{name}’s"
@@ -156,9 +161,9 @@ def headline(hero: pd.Series, name: str | None = None) -> str:
 
 
 def stats_line(group: pd.DataFrame, hero: pd.Series) -> str:
-    """'1.26 per 90 · 7th | 0.87 xGBuildup per 90 · 1st' (ranks within the group)."""
+    """'1.26 involvement per 90 · 7th | 0.87 xGBuildup per 90 · 1st' (ranks in the group)."""
     pid = hero["id"]
     inv_rank = rank_of(group, "involvement_p90", pid)
     build_rank = rank_of(group, "xGBuildup_p90", pid)
-    return (f"{hero['involvement_p90']:.2f} per 90 · {ordinal(inv_rank)} | "
+    return (f"{hero['involvement_p90']:.2f} involvement per 90 · {ordinal(inv_rank)} | "
             f"{hero['xGBuildup_p90']:.2f} xGBuildup per 90 · {ordinal(build_rank)}")
