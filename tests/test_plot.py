@@ -62,6 +62,19 @@ def test_hero_outside_top_n_gets_its_own_row() -> None:
     plt.close(fig)
 
 
+def test_compare_player_is_shown_on_both_slides() -> None:
+    group = _table([f"Player {c}" for c in "ABCDEFGHIJKLMNOP"])
+    hero, other = group.iloc[2], group.iloc[12]      # compare ranked 13th: extra row
+    meta = plot.Meta(season=2025, matchday=34, as_of=date(2026, 12, 16), min_minutes=900)
+    fig1 = plot.render_slide1(group, hero, "Headline.", "Numbers.", meta, other, "Other: x")
+    fig2 = plot.render_slide2(group, hero, meta, 6, other)
+    for fig in (fig1, fig2):
+        names = {t.get_text() for t in fig.findobj(Text)}
+        assert other["player_name"] in names and hero["player_name"] in names
+        assert plot.text_problems(fig) == []
+        plt.close(fig)
+
+
 def test_season_label() -> None:
     assert plot.season_label(2026) == "2026/27"
     assert plot.season_label(2099) == "2099/00"
