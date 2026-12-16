@@ -21,6 +21,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     who.add_argument("--hero", help="player name (default: config, else the player ranked 1st)")
     who.add_argument("--top", type=int, metavar="N",
                      help="render slides for each of the top N players in one run")
+    p.add_argument("--compare", metavar="NAME",
+                   help="a second player to highlight next to the hero (not with --top)")
     return p.parse_args(argv)
 
 
@@ -81,17 +83,21 @@ def print_summary(group: pd.DataFrame, hero: pd.Series, top_n: int) -> None:
     print(f"  Numbers:  {insights.stats_line(group, hero)}")
 
 
-def render_slides(group: pd.DataFrame, hero: pd.Series, meta: plot.Meta, n_labels: int) -> None:
-    """Both carousel slides for one hero, with the automatic layout check."""
+def render_slides(group: pd.DataFrame, hero: pd.Series, meta: plot.Meta, n_labels: int,
+                  compare: pd.Series | None = None) -> None:
+    """Both carousel slides for one hero (optionally compared), with the layout check."""
+    cmp_line = (f"{compare['player_name']}: {insights.stats_line(group, compare)}"
+                if compare is not None else None)
     slides = {
         "slide1": plot.render_slide1(group, hero, insights.headline(hero, hero["player_name"]),
-                                     insights.stats_line(group, hero), meta),
-        "slide2": plot.render_slide2(group, hero, meta, n_labels),
+                                     insights.stats_line(group, hero), meta, compare, cmp_line),
+        "slide2": plot.render_slide2(group, hero, meta, n_labels, compare),
     }
+    stem = hero["player_name"] + (f" vs {compare['player_name']}" if compare is not None else "")
     for name, fig in slides.items():
         for problem in plot.text_problems(fig):
             print(f"  layout check ({name}): {problem}")
-        for out in plot.save(fig, process.ROOT / "output", hero["player_name"], name):
+        for out in plot.save(fig, process.ROOT / "output", stem, name):
             print(f"Saved {out.relative_to(process.ROOT)}")
 
 
@@ -131,9 +137,24 @@ def main(argv: list[str] | None = None) -> int:
         except insights.HeroError as exc:
             print(f"ERROR: {exc}", file=sys.stderr)
             return 2
+    compare = None
+    if args.compare:
+        if args.top is not None:
+            print("ERROR: --compare works with one hero, not with --top.", file=sys.stderr)
+            return 2
+        try:
+            compare = insights.select_hero(group, args.compare, everyone, flt["min_minutes"])
+        except insights.HeroError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 2
+        if compare["id"] == heroes[0]["id"]:
+            print("ERROR: --compare names the hero; pick another player.", file=sys.stderr)
+            return 2
     for hero in heroes:
         print_summary(group, hero, gcfg["top_n"] if hero is heroes[0] else 0)
-        render_slides(group, hero, meta, gcfg.get("n_labels", 6))
+        if compare is not None:
+            print(f"  Compare:  {compare['player_name']}: {insights.stats_line(group, compare)}")
+        render_slides(group, hero, meta, gcfg.get("n_labels", 6), compare)
         print()
     return 0
 

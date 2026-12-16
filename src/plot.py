@@ -97,13 +97,13 @@ class Canvas:
         return w
 
     def rbox(self, x: float, y: float, w: float, h: float, r: float, fc: str = "none",
-             ec: str = "none", lw: float = 0, z: float = 2) -> None:
+             ec: str = "none", lw: float = 0, z: float = 2, ls: str = "solid") -> None:
         """Rounded rectangle; the radius is clamped so tiny boxes stay valid."""
         if w <= 0 or h <= 0:
             return
         r = min(r, w / 2, h / 2)
         self.ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle=f"round,pad=0,rounding_size={r}",
-                                         fc=fc, ec=ec, lw=lw, zorder=z))
+                                         fc=fc, ec=ec, lw=lw, zorder=z, linestyle=ls))
 
     def line(self, x0: float, y0: float, x1: float, y1: float, color: str = style.GRID,
              lw: float = 1.5, z: float = 1) -> None:
@@ -194,7 +194,7 @@ def _legend(cv: Canvas, x_right: float, y: float) -> None:
 
 
 def draw_ranking(cv: Canvas, y: float, bottom: float, table: pd.DataFrame,
-                 hero: pd.Series, meta: Meta) -> None:
+                 hero: pd.Series, meta: Meta, compare: pd.Series | None = None) -> None:
     """Top-N stacked rounded bars between ``y`` and ``bottom``.
 
     A hero ranked outside the top N gets an extra row at the end, after a gap line.
@@ -202,8 +202,10 @@ def draw_ranking(cv: Canvas, y: float, bottom: float, table: pd.DataFrame,
     x, w = MARGIN, cv.W - 2 * MARGIN
     top = table.head(meta.top_n)
     n_top = len(top)
-    if not (top["id"] == hero["id"]).any():
-        top = pd.concat([top, table[table["id"] == hero["id"]]])
+    focus_ids = [hero["id"]] + ([compare["id"]] if compare is not None else [])
+    missing = [pid for pid in focus_ids if not (top["id"] == pid).any()]
+    if missing:   # hero / comparison outside the top N: extra rows in rank order
+        top = pd.concat([top, table[table["id"].isin(missing)].sort_values("rank")])
     top = top.reset_index(drop=True)
     cv.text(x, y, f"Attacking involvement per 90 · top {n_top}", F.label, style.MUTED)
     cv.text(x, y + F.label + 10, f"min. {meta.min_minutes} minutes", F.label, style.MUTED)
@@ -238,10 +240,14 @@ def draw_ranking(cv: Canvas, y: float, bottom: float, table: pd.DataFrame,
     for i, row in top.iterrows():
         cy = rows_y + (i + 0.5) * row_h
         is_hero = row["id"] == hero["id"]
-        weight = "bold" if is_hero else "regular"
+        is_compare = compare is not None and row["id"] == compare["id"]
+        weight = "bold" if is_hero else "semibold" if is_compare else "regular"
         if is_hero:
             cv.rbox(x - 14, cy - row_h / 2 + 5, w + 28, row_h - 10, 14,
                     fc=style.BACKGROUND, ec=style.TEXT, lw=1.5, z=1.5)
+        elif is_compare:
+            cv.rbox(x - 14, cy - row_h / 2 + 5, w + 28, row_h - 10, 14,
+                    fc=style.BACKGROUND, ec=style.TEXT, lw=1.2, z=1.5, ls="--")
         cv.text(rank_r, cy, str(row["rank"]), F.body, style.MUTED if not is_hero else style.TEXT,
                 weight=weight, ha="right", va="center_baseline")
         name = cv.text(name_x, cy, row["player_name"], F.body, weight=weight,
@@ -356,8 +362,11 @@ def _dot_radius_px(fig: Figure, s: float) -> float:
     return math.sqrt(s) / 2 * fig.dpi / 72
 
 
+COMPARE_S = 260
+
+
 def draw_scatter(cv: Canvas, top: float, bottom: float, group: pd.DataFrame,
-                 hero: pd.Series, n_labels: int) -> None:
+                 hero: pd.Series, n_labels: int, compare: pd.Series | None = None) -> None:
     """Grey dots, the hero in colour, two median lines, corner labels, <= n_labels names."""
     df = scorer_builder(group)
     h = df[df["id"] == hero["id"]].iloc[0]
@@ -392,9 +401,14 @@ def draw_scatter(cv: Canvas, top: float, bottom: float, group: pd.DataFrame,
                ax.text(0.985, 0.015, "Scorers & creators", ha="right", va="bottom", **corner),
                ax.text(0.015, 0.015, "Less involved", ha="left", va="bottom", **corner)]
 
-    others = df[df["id"] != hero["id"]]
+    focus = {hero["id"]} | ({compare["id"]} if compare is not None else set())
+    others = df[~df["id"].isin(focus)]
     ax.scatter(others[X_COL], others[Y_COL], s=DOT_S, color=DOT_GREY,
                edgecolor=style.BACKGROUND, lw=1.0, zorder=2)
+    c = df[df["id"] == compare["id"]].iloc[0] if compare is not None else None
+    if c is not None:
+        ax.scatter(c[X_COL], c[Y_COL], s=COMPARE_S, color=style.TEXT,
+                   edgecolor=style.BACKGROUND, lw=1.5, zorder=4)
     ax.scatter(h[X_COL], h[Y_COL], s=HERO_S, color=style.BUILDUP, edgecolor=style.TEXT,
                lw=1.8, zorder=5)
 
@@ -410,7 +424,14 @@ def draw_scatter(cv: Canvas, top: float, bottom: float, group: pd.DataFrame,
     taken = [t.get_window_extent(renderer).padded(6) for t in corners]
     taken.append(Bbox([[hx - r_hero, hy - r_hero], [hx + r_hero, hy + r_hero]]))
     place_hero_label(ax, h, r_hero, taken, dots, area)
-    for _, row in notable(df, hero["id"], n_labels - 1).iterrows():
+    n_rest = n_labels - 1
+    if c is not None:
+        r_cmp = _dot_radius_px(cv.fig, COMPARE_S)
+        cx, cy = ax.transData.transform((c[X_COL], c[Y_COL]))
+        taken.append(Bbox([[cx - r_cmp, cy - r_cmp], [cx + r_cmp, cy + r_cmp]]))
+        place_label(ax, c, F.label + 2, "semibold", r_cmp, taken, dots, area)
+        n_rest -= 1
+    for _, row in notable(df[~df["id"].isin(focus)], hero["id"], n_rest).iterrows():
         x0, y0 = ax.transData.transform((row[X_COL], row[Y_COL]))
         taken.append(Bbox([[x0 - r_dot, y0 - r_dot], [x0 + r_dot, y0 + r_dot]]))
         place_label(ax, row, F.label, "regular", r_dot, taken, dots, area)
@@ -457,23 +478,29 @@ def new_canvas(size_px: tuple[int, int] = SIZE_4X5) -> Canvas:
 
 
 def render_slide1(table: pd.DataFrame, hero: pd.Series, headline: str, numbers: str,
-                  meta: Meta) -> Figure:
+                  meta: Meta, compare: pd.Series | None = None,
+                  compare_numbers: str | None = None) -> Figure:
+    """``compare`` adds a second, dashed-outline row and a muted numbers line for them."""
     cv = new_canvas()
     y = draw_intro(cv, MARGIN, headline, numbers, meta)
+    if compare is not None and compare_numbers:
+        t = cv.text(MARGIN, y + 16, compare_numbers, F.body, style.MUTED)
+        fit_text(cv, t, cv.W - 2 * MARGIN)
+        y += 16 + F.body
     footer_top = draw_footer(cv, meta)
-    draw_ranking(cv, y + 64, footer_top - 28, table, hero, meta)
+    draw_ranking(cv, y + 56, footer_top - 28, table, hero, meta, compare)
     return cv.fig
 
 
 def render_slide2(group: pd.DataFrame, hero: pd.Series, meta: Meta,
-                  n_labels: int = 6) -> Figure:
+                  n_labels: int = 6, compare: pd.Series | None = None) -> Figure:
     cv = new_canvas()
     sub = (f"Each dot is one of {len(group)} midfielders and forwards with "
            f"{meta.min_minutes}+ minutes. Lines mark the medians.")
     y = draw_intro(cv, MARGIN, "Scorer or builder?", sub, meta, sub_size=F.body,
                    sub_color=style.MUTED, sub_weight="regular", sub_lines=2)
     footer_top = draw_footer(cv, meta)
-    draw_scatter(cv, y + 44, footer_top - 24, group, hero, n_labels)
+    draw_scatter(cv, y + 44, footer_top - 24, group, hero, n_labels, compare)
     return cv.fig
 
 
