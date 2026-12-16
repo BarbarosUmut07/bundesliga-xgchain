@@ -1,0 +1,817 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="777.6pt" height="972pt" viewBox="0 0 777.6 972" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-16T11:53:47.161878</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 972 
+L 777.6 972 
+L 777.6 0 
+L 0 0 
+z
+" style="fill: #faf8f5"/>
+  </g>
+  <g id="axes_1">
+   <g id="line2d_1">
+    <path d="M 51.84 898.56 
+L 725.76 898.56 
+" clip-path="url(#pa9a6abfede)" style="fill: none; stroke: #e7e5e4; stroke-width: 1.5"/>
+   </g>
+   <g id="line2d_2">
+    <path d="M 361.44 333.5616 
+L 361.44 848.16 
+" clip-path="url(#pa9a6abfede)" style="fill: none; stroke: #e7e5e4; stroke-width: 1.5"/>
+   </g>
+   <g id="line2d_3">
+    <path d="M 422.253 333.5616 
+L 422.253 848.16 
+" clip-path="url(#pa9a6abfede)" style="fill: none; stroke: #e7e5e4; stroke-width: 1.5"/>
+   </g>
+   <g id="line2d_4">
+    <path d="M 483.066 333.5616 
+L 483.066 848.16 
+" clip-path="url(#pa9a6abfede)" style="fill: none; stroke: #e7e5e4; stroke-width: 1.5"/>
+   </g>
+   <g id="line2d_5">
+    <path d="M 543.879 333.5616 
+L 543.879 848.16 
+" clip-path="url(#pa9a6abfede)" style="fill: none; stroke: #e7e5e4; stroke-width: 1.5"/>
+   </g>
+   <g id="line2d_6">
+    <path d="M 604.692 333.5616 
+L 604.692 848.16 
+" clip-path="url(#pa9a6abfede)" style="fill: none; stroke: #e7e5e4; stroke-width: 1.5"/>
+   </g>
+   <g id="line2d_7">
+    <path d="M 665.505 333.5616 
+L 665.505 848.16 
+" clip-path="url(#pa9a6abfede)" style="fill: none; stroke: #e7e5e4; stroke-width: 1.5"/>
+   </g>
+   <g id="patch_2">
+    <path d="M 51.84 388.62144 
+L 725.76 388.62144 
+Q 735.84 388.62144 735.84 398.70144 
+L 735.84 422.80128 
+Q 735.84 432.88128 725.76 432.88128 
+L 51.84 432.88128 
+Q 41.76 432.88128 41.76 422.80128 
+L 41.76 398.70144 
+Q 41.76 388.62144 51.84 388.62144 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #faf8f5; stroke: #1f2933; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 281.9025 347.05152 
+L 336.96 347.05152 
+Q 342.72 347.05152 342.72 352.81152 
+L 342.72 365.77152 
+Q 342.72 371.53152 336.96 371.53152 
+L 281.9025 371.53152 
+Q 276.1425 371.53152 276.1425 365.77152 
+L 276.1425 352.81152 
+Q 276.1425 347.05152 281.9025 347.05152 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #e7e5e4"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 281.9025 398.51136 
+L 336.96 398.51136 
+Q 342.72 398.51136 342.72 404.27136 
+L 342.72 417.23136 
+Q 342.72 422.99136 336.96 422.99136 
+L 281.9025 422.99136 
+Q 276.1425 422.99136 276.1425 417.23136 
+L 276.1425 404.27136 
+Q 276.1425 398.51136 281.9025 398.51136 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #e7e5e4"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 281.9025 449.9712 
+L 336.96 449.9712 
+Q 342.72 449.9712 342.72 455.7312 
+L 342.72 468.6912 
+Q 342.72 474.4512 336.96 474.4512 
+L 281.9025 474.4512 
+Q 276.1425 474.4512 276.1425 468.6912 
+L 276.1425 455.7312 
+Q 276.1425 449.9712 281.9025 449.9712 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #e7e5e4"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 281.9025 501.43104 
+L 336.96 501.43104 
+Q 342.72 501.43104 342.72 507.19104 
+L 342.72 520.15104 
+Q 342.72 525.91104 336.96 525.91104 
+L 281.9025 525.91104 
+Q 276.1425 525.91104 276.1425 520.15104 
+L 276.1425 507.19104 
+Q 276.1425 501.43104 281.9025 501.43104 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #e7e5e4"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 281.9025 552.89088 
+L 336.96 552.89088 
+Q 342.72 552.89088 342.72 558.65088 
+L 342.72 571.61088 
+Q 342.72 577.37088 336.96 577.37088 
+L 281.9025 577.37088 
+Q 276.1425 577.37088 276.1425 571.61088 
+L 276.1425 558.65088 
+Q 276.1425 552.89088 281.9025 552.89088 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #e7e5e4"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 281.9025 604.35072 
+L 336.96 604.35072 
+Q 342.72 604.35072 342.72 610.11072 
+L 342.72 623.07072 
+Q 342.72 628.83072 336.96 628.83072 
+L 281.9025 628.83072 
+Q 276.1425 628.83072 276.1425 623.07072 
+L 276.1425 610.11072 
+Q 276.1425 604.35072 281.9025 604.35072 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #e7e5e4"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 281.9025 655.81056 
+L 336.96 655.81056 
+Q 342.72 655.81056 342.72 661.57056 
+L 342.72 674.53056 
+Q 342.72 680.29056 336.96 680.29056 
+L 281.9025 680.29056 
+Q 276.1425 680.29056 276.1425 674.53056 
+L 276.1425 661.57056 
+Q 276.1425 655.81056 281.9025 655.81056 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #e7e5e4"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 281.9025 707.2704 
+L 336.96 707.2704 
+Q 342.72 707.2704 342.72 713.0304 
+L 342.72 725.9904 
+Q 342.72 731.7504 336.96 731.7504 
+L 281.9025 731.7504 
+Q 276.1425 731.7504 276.1425 725.9904 
+L 276.1425 713.0304 
+Q 276.1425 707.2704 281.9025 707.2704 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #e7e5e4"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 281.9025 758.73024 
+L 336.96 758.73024 
+Q 342.72 758.73024 342.72 764.49024 
+L 342.72 777.45024 
+Q 342.72 783.21024 336.96 783.21024 
+L 281.9025 783.21024 
+Q 276.1425 783.21024 276.1425 777.45024 
+L 276.1425 764.49024 
+Q 276.1425 758.73024 281.9025 758.73024 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #e7e5e4"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 281.9025 810.19008 
+L 336.96 810.19008 
+Q 342.72 810.19008 342.72 815.95008 
+L 342.72 828.91008 
+Q 342.72 834.67008 336.96 834.67008 
+L 281.9025 834.67008 
+Q 276.1425 834.67008 276.1425 828.91008 
+L 276.1425 815.95008 
+Q 276.1425 810.19008 281.9025 810.19008 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #e7e5e4"/>
+   </g>
+   <g id="text_1">
+    <text style="font-weight: 600; font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: start; fill: #6b7280" x="51.84" y="68.58" transform="rotate(-0 51.84 68.58)">BUNDESLIGA 2025/26 · FINAL</text>
+   </g>
+   <g id="text_2">
+    <text style="font-weight: 700; font-size: 38.88px; font-family: 'Space Grotesk Tab'; text-anchor: start; fill: #1f2933" x="51.84" y="127.53792" transform="rotate(-0 51.84 127.53792)">Most of Harry Kane’s attacking</text>
+   </g>
+   <g id="text_3">
+    <text style="font-weight: 700; font-size: 38.88px; font-family: 'Space Grotesk Tab'; text-anchor: start; fill: #1f2933" x="51.84" y="172.63872" transform="rotate(-0 51.84 172.63872)">value comes from his own shots.</text>
+   </g>
+   <g id="text_4">
+    <text style="font-weight: 500; font-size: 23.04px; font-family: 'Inter Tab'; text-anchor: start; fill: #1f2933" x="51.84" y="220.5216" transform="rotate(-0 51.84 220.5216)">1.48 per 90 · 2nd | 0.40 xGBuildup per 90 · 27th</text>
+   </g>
+   <g id="text_5">
+    <text style="font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: start; fill: #6b7280" x="51.84" y="931.14" transform="rotate(-0 51.84 931.14)">Data: Understat (via xGTables archive) · as of 16.12.2026</text>
+   </g>
+   <g id="text_6">
+    <text style="font-weight: 600; font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: end; fill: #1f2933" x="725.76" y="931.14" transform="rotate(-0 725.76 931.14)">@BarbarosUmut07</text>
+   </g>
+   <g id="text_7">
+    <text style="font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: start; fill: #6b7280" x="51.84" y="284.0616" transform="rotate(-0 51.84 284.0616)">Attacking involvement per 90 · top 10</text>
+   </g>
+   <g id="text_8">
+    <text style="font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: start; fill: #6b7280" x="51.84" y="308.5416" transform="rotate(-0 51.84 308.5416)">min. 900 minutes</text>
+   </g>
+   <g id="patch_13">
+    <path d="M 483.84 293.9616 
+C 485.558516 293.9616 487.206878 294.644374 488.422052 295.859548 
+C 489.637226 297.074722 490.32 298.723084 490.32 300.4416 
+C 490.32 302.160116 489.637226 303.808478 488.422052 305.023652 
+C 487.206878 306.238826 485.558516 306.9216 483.84 306.9216 
+C 482.121484 306.9216 480.473122 306.238826 479.257948 305.023652 
+C 478.042774 303.808478 477.36 302.160116 477.36 300.4416 
+C 477.36 298.723084 478.042774 297.074722 479.257948 295.859548 
+C 480.473122 294.644374 482.121484 293.9616 483.84 293.9616 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #bd3b36; stroke: #bd3b36; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_9">
+    <text style="font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: start; fill: #1f2933" x="497.52" y="308.8116" transform="rotate(-0 497.52 308.8116)">npxG</text>
+   </g>
+   <g id="patch_14">
+    <path d="M 566.865 293.9616 
+C 568.583516 293.9616 570.231878 294.644374 571.447052 295.859548 
+C 572.662226 297.074722 573.345 298.723084 573.345 300.4416 
+C 573.345 302.160116 572.662226 303.808478 571.447052 305.023652 
+C 570.231878 306.238826 568.583516 306.9216 566.865 306.9216 
+C 565.146484 306.9216 563.498122 306.238826 562.282948 305.023652 
+C 561.067774 303.808478 560.385 302.160116 560.385 300.4416 
+C 560.385 298.723084 561.067774 297.074722 562.282948 295.859548 
+C 563.498122 294.644374 565.146484 293.9616 566.865 293.9616 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #c9962e; stroke: #c9962e; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_10">
+    <text style="font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: start; fill: #1f2933" x="580.545" y="308.8116" transform="rotate(-0 580.545 308.8116)">xA</text>
+   </g>
+   <g id="patch_15">
+    <path d="M 628.52625 293.9616 
+C 630.244766 293.9616 631.893128 294.644374 633.108302 295.859548 
+C 634.323476 297.074722 635.00625 298.723084 635.00625 300.4416 
+C 635.00625 302.160116 634.323476 303.808478 633.108302 305.023652 
+C 631.893128 306.238826 630.244766 306.9216 628.52625 306.9216 
+C 626.807734 306.9216 625.159372 306.238826 623.944198 305.023652 
+C 622.729024 303.808478 622.04625 302.160116 622.04625 300.4416 
+C 622.04625 298.723084 622.729024 297.074722 623.944198 295.859548 
+C 625.159372 294.644374 626.807734 293.9616 628.52625 293.9616 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #3f8f86; stroke: #3f8f86; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: start; fill: #1f2933" x="642.20625" y="308.8116" transform="rotate(-0 642.20625 308.8116)">xGBuildup</text>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: middle; fill: #6b7280" x="361.44" y="873.54" transform="rotate(-0 361.44 873.54)">0.0</text>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: middle; fill: #6b7280" x="422.253" y="873.54" transform="rotate(-0 422.253 873.54)">0.4</text>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: middle; fill: #6b7280" x="483.066" y="873.54" transform="rotate(-0 483.066 873.54)">0.8</text>
+   </g>
+   <g id="text_15">
+    <text style="font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: middle; fill: #6b7280" x="543.879" y="873.54" transform="rotate(-0 543.879 873.54)">1.2</text>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: middle; fill: #6b7280" x="604.692" y="873.54" transform="rotate(-0 604.692 873.54)">1.6</text>
+   </g>
+   <g id="text_17">
+    <text style="font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: middle; fill: #6b7280" x="665.505" y="873.54" transform="rotate(-0 665.505 873.54)">2.0</text>
+   </g>
+   <g id="text_18">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #6b7280" x="77.9175" y="369.05652" transform="rotate(-0 77.9175 369.05652)">1</text>
+   </g>
+   <g id="text_19">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: start; fill: #1f2933" x="90.8775" y="369.05652" transform="rotate(-0 90.8775 369.05652)">Michael Olise</text>
+   </g>
+   <g id="text_20">
+    <text style="font-weight: 600; font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: middle; fill: #1f2933" x="309.43125" y="367.66152" transform="rotate(-0 309.43125 367.66152)">FCB</text>
+   </g>
+   <g id="patch_16">
+    <path d="M 371.52 349.21152 
+L 417.648475 349.21152 
+Q 427.728475 349.21152 427.728475 359.29152 
+L 427.728475 359.29152 
+Q 427.728475 369.37152 417.648475 369.37152 
+L 371.52 369.37152 
+Q 361.44 369.37152 361.44 359.29152 
+L 361.44 359.29152 
+Q 361.44 349.21152 371.52 349.21152 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #bd3b36"/>
+   </g>
+   <g id="patch_17">
+    <path d="M 439.968475 349.21152 
+L 518.694643 349.21152 
+Q 528.774643 349.21152 528.774643 359.29152 
+L 528.774643 359.29152 
+Q 528.774643 369.37152 518.694643 369.37152 
+L 439.968475 369.37152 
+Q 429.888475 369.37152 429.888475 359.29152 
+L 429.888475 359.29152 
+Q 429.888475 349.21152 439.968475 349.21152 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #c9962e"/>
+   </g>
+   <g id="patch_18">
+    <path d="M 541.014643 349.21152 
+L 619.318709 349.21152 
+Q 629.398709 349.21152 629.398709 359.29152 
+L 629.398709 359.29152 
+Q 629.398709 369.37152 619.318709 369.37152 
+L 541.014643 369.37152 
+Q 530.934643 369.37152 530.934643 359.29152 
+L 530.934643 359.29152 
+Q 530.934643 349.21152 541.014643 349.21152 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #3f8f86"/>
+   </g>
+   <g id="text_21">
+    <text style="font-weight: 500; font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #1f2933" x="725.76" y="369.05652" transform="rotate(-0 725.76 369.05652)">1.78</text>
+   </g>
+   <g id="text_22">
+    <text style="font-weight: 700; font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #1f2933" x="77.9175" y="420.51636" transform="rotate(-0 77.9175 420.51636)">2</text>
+   </g>
+   <g id="text_23">
+    <text style="font-weight: 700; font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: start; fill: #1f2933" x="90.8775" y="420.51636" transform="rotate(-0 90.8775 420.51636)">Harry Kane</text>
+   </g>
+   <g id="text_24">
+    <text style="font-weight: 600; font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: middle; fill: #1f2933" x="309.43125" y="419.12136" transform="rotate(-0 309.43125 419.12136)">FCB</text>
+   </g>
+   <g id="patch_19">
+    <path d="M 371.52 400.67136 
+L 471.080967 400.67136 
+Q 481.160967 400.67136 481.160967 410.75136 
+L 481.160967 410.75136 
+Q 481.160967 420.83136 471.080967 420.83136 
+L 371.52 420.83136 
+Q 361.44 420.83136 361.44 410.75136 
+L 361.44 410.75136 
+Q 361.44 400.67136 371.52 400.67136 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #bd3b36"/>
+   </g>
+   <g id="patch_20">
+    <path d="M 493.400967 400.67136 
+L 513.554426 400.67136 
+Q 523.634426 400.67136 523.634426 410.75136 
+L 523.634426 410.75136 
+Q 523.634426 420.83136 513.554426 420.83136 
+L 493.400967 420.83136 
+Q 483.320967 420.83136 483.320967 410.75136 
+L 483.320967 410.75136 
+Q 483.320967 400.67136 493.400967 400.67136 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #c9962e"/>
+   </g>
+   <g id="patch_21">
+    <path d="M 535.874426 400.67136 
+L 574.237593 400.67136 
+Q 584.317593 400.67136 584.317593 410.75136 
+L 584.317593 410.75136 
+Q 584.317593 420.83136 574.237593 420.83136 
+L 535.874426 420.83136 
+Q 525.794426 420.83136 525.794426 410.75136 
+L 525.794426 410.75136 
+Q 525.794426 400.67136 535.874426 400.67136 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #3f8f86"/>
+   </g>
+   <g id="text_25">
+    <text style="font-weight: 700; font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #1f2933" x="725.76" y="420.51636" transform="rotate(-0 725.76 420.51636)">1.48</text>
+   </g>
+   <g id="text_26">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #6b7280" x="77.9175" y="471.9762" transform="rotate(-0 77.9175 471.9762)">3</text>
+   </g>
+   <g id="text_27">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: start; fill: #1f2933" x="90.8775" y="471.9762" transform="rotate(-0 90.8775 471.9762)">Luis Díaz</text>
+   </g>
+   <g id="text_28">
+    <text style="font-weight: 600; font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: middle; fill: #1f2933" x="309.43125" y="470.5812" transform="rotate(-0 309.43125 470.5812)">FCB</text>
+   </g>
+   <g id="patch_22">
+    <path d="M 371.52 452.1312 
+L 431.719458 452.1312 
+Q 441.799458 452.1312 441.799458 462.2112 
+L 441.799458 462.2112 
+Q 441.799458 472.2912 431.719458 472.2912 
+L 371.52 472.2912 
+Q 361.44 472.2912 361.44 462.2112 
+L 361.44 462.2112 
+Q 361.44 452.1312 371.52 452.1312 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #bd3b36"/>
+   </g>
+   <g id="patch_23">
+    <path d="M 454.039458 452.1312 
+L 487.932311 452.1312 
+Q 498.012311 452.1312 498.012311 462.2112 
+L 498.012311 462.2112 
+Q 498.012311 472.2912 487.932311 472.2912 
+L 454.039458 472.2912 
+Q 443.959458 472.2912 443.959458 462.2112 
+L 443.959458 462.2112 
+Q 443.959458 452.1312 454.039458 452.1312 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #c9962e"/>
+   </g>
+   <g id="patch_24">
+    <path d="M 510.252311 452.1312 
+L 572.669656 452.1312 
+Q 582.749656 452.1312 582.749656 462.2112 
+L 582.749656 462.2112 
+Q 582.749656 472.2912 572.669656 472.2912 
+L 510.252311 472.2912 
+Q 500.172311 472.2912 500.172311 462.2112 
+L 500.172311 462.2112 
+Q 500.172311 452.1312 510.252311 452.1312 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #3f8f86"/>
+   </g>
+   <g id="text_29">
+    <text style="font-weight: 500; font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #1f2933" x="725.76" y="471.9762" transform="rotate(-0 725.76 471.9762)">1.47</text>
+   </g>
+   <g id="text_30">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #6b7280" x="77.9175" y="523.43604" transform="rotate(-0 77.9175 523.43604)">4</text>
+   </g>
+   <g id="text_31">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: start; fill: #1f2933" x="90.8775" y="523.43604" transform="rotate(-0 90.8775 523.43604)">Serge Gnabry</text>
+   </g>
+   <g id="text_32">
+    <text style="font-weight: 600; font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: middle; fill: #1f2933" x="309.43125" y="522.04104" transform="rotate(-0 309.43125 522.04104)">FCB</text>
+   </g>
+   <g id="patch_25">
+    <path d="M 371.52 503.59104 
+L 416.166324 503.59104 
+Q 426.246324 503.59104 426.246324 513.67104 
+L 426.246324 513.67104 
+Q 426.246324 523.75104 416.166324 523.75104 
+L 371.52 523.75104 
+Q 361.44 523.75104 361.44 513.67104 
+L 361.44 513.67104 
+Q 361.44 503.59104 371.52 503.59104 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #bd3b36"/>
+   </g>
+   <g id="patch_26">
+    <path d="M 438.486324 503.59104 
+L 471.226042 503.59104 
+Q 481.306042 503.59104 481.306042 513.67104 
+L 481.306042 513.67104 
+Q 481.306042 523.75104 471.226042 523.75104 
+L 438.486324 523.75104 
+Q 428.406324 523.75104 428.406324 513.67104 
+L 428.406324 513.67104 
+Q 428.406324 503.59104 438.486324 503.59104 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #c9962e"/>
+   </g>
+   <g id="patch_27">
+    <path d="M 493.546042 503.59104 
+L 558.245842 503.59104 
+Q 568.325842 503.59104 568.325842 513.67104 
+L 568.325842 513.67104 
+Q 568.325842 523.75104 558.245842 523.75104 
+L 493.546042 523.75104 
+Q 483.466042 523.75104 483.466042 513.67104 
+L 483.466042 513.67104 
+Q 483.466042 503.59104 493.546042 503.59104 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #3f8f86"/>
+   </g>
+   <g id="text_33">
+    <text style="font-weight: 500; font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #1f2933" x="725.76" y="523.43604" transform="rotate(-0 725.76 523.43604)">1.38</text>
+   </g>
+   <g id="text_34">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #6b7280" x="77.9175" y="574.89588" transform="rotate(-0 77.9175 574.89588)">5</text>
+   </g>
+   <g id="text_35">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: start; fill: #1f2933" x="90.8775" y="574.89588" transform="rotate(-0 90.8775 574.89588)">Lennart Karl</text>
+   </g>
+   <g id="text_36">
+    <text style="font-weight: 600; font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: middle; fill: #1f2933" x="309.43125" y="573.50088" transform="rotate(-0 309.43125 573.50088)">FCB</text>
+   </g>
+   <g id="patch_28">
+    <path d="M 371.52 555.05088 
+L 426.046292 555.05088 
+Q 436.126292 555.05088 436.126292 565.13088 
+L 436.126292 565.13088 
+Q 436.126292 575.21088 426.046292 575.21088 
+L 371.52 575.21088 
+Q 361.44 575.21088 361.44 565.13088 
+L 361.44 565.13088 
+Q 361.44 555.05088 371.52 555.05088 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #bd3b36"/>
+   </g>
+   <g id="patch_29">
+    <path d="M 448.366292 555.05088 
+L 456.161573 555.05088 
+Q 466.241573 555.05088 466.241573 565.13088 
+L 466.241573 565.13088 
+Q 466.241573 575.21088 456.161573 575.21088 
+L 448.366292 575.21088 
+Q 438.286292 575.21088 438.286292 565.13088 
+L 438.286292 565.13088 
+Q 438.286292 555.05088 448.366292 555.05088 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #c9962e"/>
+   </g>
+   <g id="patch_30">
+    <path d="M 478.481573 555.05088 
+L 554.411478 555.05088 
+Q 564.491478 555.05088 564.491478 565.13088 
+L 564.491478 565.13088 
+Q 564.491478 575.21088 554.411478 575.21088 
+L 478.481573 575.21088 
+Q 468.401573 575.21088 468.401573 565.13088 
+L 468.401573 565.13088 
+Q 468.401573 555.05088 478.481573 555.05088 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #3f8f86"/>
+   </g>
+   <g id="text_37">
+    <text style="font-weight: 500; font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #1f2933" x="725.76" y="574.89588" transform="rotate(-0 725.76 574.89588)">1.35</text>
+   </g>
+   <g id="text_38">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #6b7280" x="77.9175" y="626.35572" transform="rotate(-0 77.9175 626.35572)">6</text>
+   </g>
+   <g id="text_39">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: start; fill: #1f2933" x="90.8775" y="626.35572" transform="rotate(-0 90.8775 626.35572)">Deniz Undav</text>
+   </g>
+   <g id="text_40">
+    <text style="font-weight: 600; font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: middle; fill: #1f2933" x="309.43125" y="624.96072" transform="rotate(-0 309.43125 624.96072)">VFB</text>
+   </g>
+   <g id="patch_31">
+    <path d="M 371.52 606.51072 
+L 459.944975 606.51072 
+Q 470.024975 606.51072 470.024975 616.59072 
+L 470.024975 616.59072 
+Q 470.024975 626.67072 459.944975 626.67072 
+L 371.52 626.67072 
+Q 361.44 626.67072 361.44 616.59072 
+L 361.44 616.59072 
+Q 361.44 606.51072 371.52 606.51072 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #bd3b36"/>
+   </g>
+   <g id="patch_32">
+    <path d="M 482.264975 606.51072 
+L 493.742525 606.51072 
+Q 503.822525 606.51072 503.822525 616.59072 
+L 503.822525 616.59072 
+Q 503.822525 626.67072 493.742525 626.67072 
+L 482.264975 626.67072 
+Q 472.184975 626.67072 472.184975 616.59072 
+L 472.184975 616.59072 
+Q 472.184975 606.51072 482.264975 606.51072 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #c9962e"/>
+   </g>
+   <g id="patch_33">
+    <path d="M 516.062525 606.51072 
+L 552.396211 606.51072 
+Q 562.476211 606.51072 562.476211 616.59072 
+L 562.476211 616.59072 
+Q 562.476211 626.67072 552.396211 626.67072 
+L 516.062525 626.67072 
+Q 505.982525 626.67072 505.982525 616.59072 
+L 505.982525 616.59072 
+Q 505.982525 606.51072 516.062525 606.51072 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #3f8f86"/>
+   </g>
+   <g id="text_41">
+    <text style="font-weight: 500; font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #1f2933" x="725.76" y="626.35572" transform="rotate(-0 725.76 626.35572)">1.34</text>
+   </g>
+   <g id="text_42">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #6b7280" x="77.9175" y="677.81556" transform="rotate(-0 77.9175 677.81556)">7</text>
+   </g>
+   <g id="text_43">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: start; fill: #1f2933" x="90.8775" y="677.81556" transform="rotate(-0 90.8775 677.81556)">Joshua Kimmich</text>
+   </g>
+   <g id="text_44">
+    <text style="font-weight: 600; font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: middle; fill: #1f2933" x="309.43125" y="676.42056" transform="rotate(-0 309.43125 676.42056)">FCB</text>
+   </g>
+   <g id="patch_34">
+    <path d="M 367.492869 657.97056 
+L 367.492869 657.97056 
+Q 373.545738 657.97056 373.545738 664.023429 
+L 373.545738 672.077691 
+Q 373.545738 678.13056 367.492869 678.13056 
+L 367.492869 678.13056 
+Q 361.44 678.13056 361.44 672.077691 
+L 361.44 664.023429 
+Q 361.44 657.97056 367.492869 657.97056 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #bd3b36"/>
+   </g>
+   <g id="patch_35">
+    <path d="M 385.785738 657.97056 
+L 409.13274 657.97056 
+Q 419.21274 657.97056 419.21274 668.05056 
+L 419.21274 668.05056 
+Q 419.21274 678.13056 409.13274 678.13056 
+L 385.785738 678.13056 
+Q 375.705738 678.13056 375.705738 668.05056 
+L 375.705738 668.05056 
+Q 375.705738 657.97056 385.785738 657.97056 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #c9962e"/>
+   </g>
+   <g id="patch_36">
+    <path d="M 431.45274 657.97056 
+L 541.290174 657.97056 
+Q 551.370174 657.97056 551.370174 668.05056 
+L 551.370174 668.05056 
+Q 551.370174 678.13056 541.290174 678.13056 
+L 431.45274 678.13056 
+Q 421.37274 678.13056 421.37274 668.05056 
+L 421.37274 668.05056 
+Q 421.37274 657.97056 431.45274 657.97056 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #3f8f86"/>
+   </g>
+   <g id="text_45">
+    <text style="font-weight: 500; font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #1f2933" x="725.76" y="677.81556" transform="rotate(-0 725.76 677.81556)">1.26</text>
+   </g>
+   <g id="text_46">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #6b7280" x="77.9175" y="729.2754" transform="rotate(-0 77.9175 729.2754)">8</text>
+   </g>
+   <g id="text_47">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: start; fill: #1f2933" x="90.8775" y="729.2754" transform="rotate(-0 90.8775 729.2754)">Nicolas Jackson</text>
+   </g>
+   <g id="text_48">
+    <text style="font-weight: 600; font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: middle; fill: #1f2933" x="309.43125" y="727.8804" transform="rotate(-0 309.43125 727.8804)">FCB</text>
+   </g>
+   <g id="patch_37">
+    <path d="M 371.52 709.4304 
+L 466.450677 709.4304 
+Q 476.530677 709.4304 476.530677 719.5104 
+L 476.530677 719.5104 
+Q 476.530677 729.5904 466.450677 729.5904 
+L 371.52 729.5904 
+Q 361.44 729.5904 361.44 719.5104 
+L 361.44 719.5104 
+Q 361.44 709.4304 371.52 709.4304 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #bd3b36"/>
+   </g>
+   <g id="patch_38">
+    <path d="M 488.770677 709.4304 
+L 495.302645 709.4304 
+Q 505.382645 709.4304 505.382645 719.5104 
+L 505.382645 719.5104 
+Q 505.382645 729.5904 495.302645 729.5904 
+L 488.770677 729.5904 
+Q 478.690677 729.5904 478.690677 719.5104 
+L 478.690677 719.5104 
+Q 478.690677 709.4304 488.770677 709.4304 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #c9962e"/>
+   </g>
+   <g id="patch_39">
+    <path d="M 517.622645 709.4304 
+L 539.401659 709.4304 
+Q 549.481659 709.4304 549.481659 719.5104 
+L 549.481659 719.5104 
+Q 549.481659 729.5904 539.401659 729.5904 
+L 517.622645 729.5904 
+Q 507.542645 729.5904 507.542645 719.5104 
+L 507.542645 719.5104 
+Q 507.542645 709.4304 517.622645 709.4304 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #3f8f86"/>
+   </g>
+   <g id="text_49">
+    <text style="font-weight: 500; font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #1f2933" x="725.76" y="729.2754" transform="rotate(-0 725.76 729.2754)">1.25</text>
+   </g>
+   <g id="text_50">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #6b7280" x="77.9175" y="780.73524" transform="rotate(-0 77.9175 780.73524)">9</text>
+   </g>
+   <g id="text_51">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: start; fill: #1f2933" x="90.8775" y="780.73524" transform="rotate(-0 90.8775 780.73524)">Yan Diomande</text>
+   </g>
+   <g id="text_52">
+    <text style="font-weight: 600; font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: middle; fill: #1f2933" x="309.43125" y="779.34024" transform="rotate(-0 309.43125 779.34024)">RBL</text>
+   </g>
+   <g id="patch_40">
+    <path d="M 371.52 760.89024 
+L 393.027975 760.89024 
+Q 403.107975 760.89024 403.107975 770.97024 
+L 403.107975 770.97024 
+Q 403.107975 781.05024 393.027975 781.05024 
+L 371.52 781.05024 
+Q 361.44 781.05024 361.44 770.97024 
+L 361.44 770.97024 
+Q 361.44 760.89024 371.52 760.89024 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #bd3b36"/>
+   </g>
+   <g id="patch_41">
+    <path d="M 415.347975 760.89024 
+L 447.873612 760.89024 
+Q 457.953612 760.89024 457.953612 770.97024 
+L 457.953612 770.97024 
+Q 457.953612 781.05024 447.873612 781.05024 
+L 415.347975 781.05024 
+Q 405.267975 781.05024 405.267975 770.97024 
+L 405.267975 770.97024 
+Q 405.267975 760.89024 415.347975 760.89024 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #c9962e"/>
+   </g>
+   <g id="patch_42">
+    <path d="M 470.193612 760.89024 
+L 526.528921 760.89024 
+Q 536.608921 760.89024 536.608921 770.97024 
+L 536.608921 770.97024 
+Q 536.608921 781.05024 526.528921 781.05024 
+L 470.193612 781.05024 
+Q 460.113612 781.05024 460.113612 770.97024 
+L 460.113612 770.97024 
+Q 460.113612 760.89024 470.193612 760.89024 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #3f8f86"/>
+   </g>
+   <g id="text_53">
+    <text style="font-weight: 500; font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #1f2933" x="725.76" y="780.73524" transform="rotate(-0 725.76 780.73524)">1.17</text>
+   </g>
+   <g id="text_54">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #6b7280" x="77.9175" y="832.19508" transform="rotate(-0 77.9175 832.19508)">10</text>
+   </g>
+   <g id="text_55">
+    <text style="font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: start; fill: #1f2933" x="90.8775" y="832.19508" transform="rotate(-0 90.8775 832.19508)">Chris Führich</text>
+   </g>
+   <g id="text_56">
+    <text style="font-weight: 600; font-size: 17.28px; font-family: 'Inter Tab'; text-anchor: middle; fill: #1f2933" x="309.43125" y="830.80008" transform="rotate(-0 309.43125 830.80008)">VFB</text>
+   </g>
+   <g id="patch_43">
+    <path d="M 371.52 812.35008 
+L 383.044895 812.35008 
+Q 393.124895 812.35008 393.124895 822.43008 
+L 393.124895 822.43008 
+Q 393.124895 832.51008 383.044895 832.51008 
+L 371.52 832.51008 
+Q 361.44 832.51008 361.44 822.43008 
+L 361.44 822.43008 
+Q 361.44 812.35008 371.52 812.35008 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #bd3b36"/>
+   </g>
+   <g id="patch_44">
+    <path d="M 405.364895 812.35008 
+L 445.065528 812.35008 
+Q 455.145528 812.35008 455.145528 822.43008 
+L 455.145528 822.43008 
+Q 455.145528 832.51008 445.065528 832.51008 
+L 405.364895 832.51008 
+Q 395.284895 832.51008 395.284895 822.43008 
+L 395.284895 822.43008 
+Q 395.284895 812.35008 405.364895 812.35008 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #c9962e"/>
+   </g>
+   <g id="patch_45">
+    <path d="M 467.385528 812.35008 
+L 524.894625 812.35008 
+Q 534.974625 812.35008 534.974625 822.43008 
+L 534.974625 822.43008 
+Q 534.974625 832.51008 524.894625 832.51008 
+L 467.385528 832.51008 
+Q 457.305528 832.51008 457.305528 822.43008 
+L 457.305528 822.43008 
+Q 457.305528 812.35008 467.385528 812.35008 
+z
+" clip-path="url(#pa9a6abfede)" style="fill: #3f8f86"/>
+   </g>
+   <g id="text_57">
+    <text style="font-weight: 500; font-size: 20.16px; font-family: 'Inter Tab'; text-anchor: end; fill: #1f2933" x="725.76" y="832.19508" transform="rotate(-0 725.76 832.19508)">1.16</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="pa9a6abfede">
+   <rect x="0" y="0" width="777.6" height="972"/>
+  </clipPath>
+ </defs>
+</svg>
