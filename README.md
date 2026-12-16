@@ -117,6 +117,7 @@ pip install -r requirements.txt
 python main.py                          # hero from config.yaml (default: Joshua Kimmich)
 python main.py --hero "Jonas Hofmann"   # any player in the group
 python main.py --top 3                  # slides for the top 3 players in one run
+python main.py --hero "Joshua Kimmich" --compare "Harry Kane"   # hero plus a comparison player
 python main.py --refresh                # ignore today's cache and download again
 python -m pytest                        # offline tests, no network needed
 ```
